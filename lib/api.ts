@@ -1,5 +1,4 @@
 import axios, { AxiosError } from "axios";
-import type { DuplicateMatch } from "@/types";
 
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000").replace(/\/$/, "");
 
@@ -31,14 +30,6 @@ export function getErrorMessage(err: unknown, fallback = "Something went wrong. 
     return data?.error ?? fallback;
   }
   return fallback;
-}
-
-export function getDuplicates(err: unknown): DuplicateMatch[] | null {
-  if (err instanceof AxiosError && err.response?.status === 409) {
-    const d = (err.response.data as { details?: { code?: string; duplicates?: DuplicateMatch[] } })?.details;
-    if (d?.code === "POSSIBLE_DUPLICATE" && d.duplicates) return d.duplicates;
-  }
-  return null;
 }
 
 export function isUnauthorized(err: unknown) {

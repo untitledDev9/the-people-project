@@ -81,13 +81,6 @@ export interface AdminOverview {
   nextMilestone: number | null;
 }
 
-export interface DuplicateMatch {
-  id: string;
-  number: number;
-  displayName: string;
-  dateMet: string;
-}
-
 /** A file already uploaded straight to Cloudinary by the browser. */
 export interface UploadAsset {
   url: string;
@@ -111,7 +104,6 @@ export interface ParticipantPayload {
   location: string;
   consentConfirmed: boolean;
   isPublished: boolean;
-  confirmNew: boolean;
   /** Create only: ask for exactly this number. The server refuses it unless it is the next free one. */
   participantNumber?: number;
   removePortrait: boolean;

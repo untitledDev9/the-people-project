@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, type DragEvent } from "react"
 import { Check, ChevronDown, ChevronUp, GripVertical, RefreshCw, Upload, X } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
-import { getDuplicates, getErrorMessage } from "@/lib/api";
+import { getErrorMessage } from "@/lib/api";
 import { pad } from "@/lib/format";
 import { MonthYearField } from "@/components/admin/MonthYearField";
 import { VideoPreview } from "@/components/admin/VideoPreview";
@@ -35,8 +35,6 @@ interface Item {
   savedNumber: number | null;
   saving: boolean;
   saveError: string | null;
-  duplicateOf: string | null; // name clash waiting for "different person"
-  confirmedNew: boolean; // the admin said this namesake is a different person
 }
 
 /** Numbers the next `count` people will get: empty numbers first, then brand-new ones. */
@@ -66,14 +64,13 @@ function describeNumbers(numbers: number[]) {
   return runs.map(([a, b]) => (a === b ? `#${pad(a)}` : `#${pad(a)} to #${pad(b)}`)).join(", ");
 }
 
-const isReady = (i: Item) => i.status === "done" && Boolean(i.name.trim()) && !i.duplicateOf;
+const isReady = (i: Item) => i.status === "done" && Boolean(i.name.trim());
 
 /** Why a row cannot be saved yet. */
 function blockedBecause(i: Item) {
   if (i.status === "error") return "failed to upload";
   if (i.status !== "done") return "is still uploading";
-  if (!i.name.trim()) return "needs a name";
-  return "has a name that is already used (answer the question on that row)";
+  return "needs a name";
 }
 
 /** The number on a row. Type another one and press Enter to give this video that number. */
@@ -223,8 +220,6 @@ export function BulkUploader() {
         savedNumber: null,
         saving: false,
         saveError: null,
-        duplicateOf: null,
-        confirmedNew: false,
       });
     }
     if (rejected.length) toast.error(rejected.slice(0, 3).join(" · ") + (rejected.length > 3 ? ` (+${rejected.length - 3} more)` : ""));
@@ -346,7 +341,7 @@ export function BulkUploader() {
   async function saveOne(id: string, participantNumber: number | undefined): Promise<boolean> {
     const it = itemsRef.current.find((i) => i.id === id);
     if (!it || !it.asset || !it.name.trim() || it.savedNumber !== null) return false;
-    patch(id, { saving: true, saveError: null, duplicateOf: null });
+    patch(id, { saving: true, saveError: null });
     try {
       const created = await admin.createParticipant({
         displayName: it.name.trim(),
@@ -357,7 +352,6 @@ export function BulkUploader() {
         location: location.trim(),
         consentConfirmed: it.consent,
         isPublished: it.consent,
-        confirmNew: it.confirmedNew,
         participantNumber,
         removePortrait: false,
         removeVideo: false,
@@ -368,9 +362,7 @@ export function BulkUploader() {
       setSlots((s) => s && takeNumber(s, created.number));
       return true;
     } catch (err) {
-      const dupes = getDuplicates(err);
-      if (dupes) patch(id, { saving: false, duplicateOf: dupes.map((d) => `#${pad(d.number)}`).join(", ") });
-      else patch(id, { saving: false, saveError: getErrorMessage(err) });
+      patch(id, { saving: false, saveError: getErrorMessage(err) });
       return false;
     }
   }
@@ -533,7 +525,7 @@ export function BulkUploader() {
 
                   <input
                     value={it.name}
-                    onChange={(e) => patch(it.id, { name: e.target.value, duplicateOf: null, confirmedNew: false })}
+                    onChange={(e) => patch(it.id, { name: e.target.value })}
                     maxLength={80}
                     autoComplete="off"
                     placeholder="Display name *"
@@ -545,19 +537,6 @@ export function BulkUploader() {
                     <span className="text-sm">Consent given (publish)</span>
                   </label>
 
-                  {it.duplicateOf && (
-                    <div role="alert" className="mt-3 rounded-lg bg-sand/70 p-3 text-sm">
-                      Someone named <strong>{it.name.trim()}</strong> is already in the project ({it.duplicateOf}).
-                      <div className="mt-2 flex flex-wrap gap-3">
-                        <button type="button" onClick={() => patch(it.id, { duplicateOf: null, confirmedNew: true })} className="font-medium underline underline-offset-4">
-                          A different person, keep
-                        </button>
-                        <button type="button" onClick={() => patch(it.id, { duplicateOf: null, name: "" })} className="text-stone underline underline-offset-4">
-                          Change the name
-                        </button>
-                      </div>
-                    </div>
-                  )}
                   {it.saveError && <p role="alert" className="mt-3 text-sm text-red-700">{it.saveError}</p>}
                   {it.saving && <p className="mt-3 text-sm text-stone">Saving…</p>}
                 </div>

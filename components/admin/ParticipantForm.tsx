@@ -8,12 +8,12 @@ import { MediaField, useMediaUpload } from "@/components/admin/MediaField";
 import { MonthYearField } from "@/components/admin/MonthYearField";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
-import { getDuplicates, getErrorMessage } from "@/lib/api";
+import { getErrorMessage } from "@/lib/api";
 import { pad, toDateInput } from "@/lib/format";
 import { optimize } from "@/lib/media";
 import { setPendingFiles } from "@/lib/pendingFiles";
 import * as admin from "@/services/admin";
-import type { AdminParticipant, DuplicateMatch, ParticipantPayload, SlotInfo } from "@/types";
+import type { AdminParticipant, ParticipantPayload, SlotInfo } from "@/types";
 
 type Errors = Partial<Record<"displayName" | "dateMet" | "publish" | "quote" | "biography", string>>;
 type Then = "next" | "list";
@@ -27,7 +27,6 @@ export function ParticipantForm({ initial }: { initial?: AdminParticipant }) {
   const toast = useToast();
   const editing = Boolean(initial);
   const topRef = useRef<HTMLDivElement>(null);
-  const thenRef = useRef<Then>("next");
 
   const [person, setPerson] = useState<AdminParticipant | undefined>(initial);
   const [displayName, setDisplayName] = useState(initial?.displayName ?? "");
@@ -42,8 +41,6 @@ export function ParticipantForm({ initial }: { initial?: AdminParticipant }) {
   const [removeVideo, setRemoveVideo] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
-  const [dupes, setDupes] = useState<DuplicateMatch[] | null>(null);
-  const [returningBusy, setReturningBusy] = useState(false);
   const [slots, setSlots] = useState<SlotInfo | null>(null);
   const [savedCount, setSavedCount] = useState(0);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -87,7 +84,7 @@ export function ParticipantForm({ initial }: { initial?: AdminParticipant }) {
     return Object.keys(e).length === 0;
   }
 
-  function payload(confirmNew: boolean): ParticipantPayload {
+  function payload(): ParticipantPayload {
     return {
       displayName: displayName.trim(),
       biography: biography.trim(),
@@ -97,7 +94,6 @@ export function ParticipantForm({ initial }: { initial?: AdminParticipant }) {
       location: location.trim(),
       consentConfirmed: consent,
       isPublished: consent && published,
-      confirmNew,
       removePortrait,
       removeVideo,
       portraitAsset: photo.asset,
@@ -117,11 +113,11 @@ export function ParticipantForm({ initial }: { initial?: AdminParticipant }) {
     topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  async function save(confirmNew: boolean, then: Then) {
+  async function save(then: Then) {
     setBusy(true);
     try {
       if (person) {
-        const updated = await admin.updateParticipant(person.id, payload(confirmNew));
+        const updated = await admin.updateParticipant(person.id, payload());
         setPerson(updated);
         setPublished(updated.isPublished);
         setRemovePortrait(false);
@@ -130,7 +126,7 @@ export function ParticipantForm({ initial }: { initial?: AdminParticipant }) {
         photo.markSaved();
         toast.success("Changes saved");
       } else {
-        const created = await admin.createParticipant(payload(confirmNew));
+        const created = await admin.createParticipant(payload());
         video.markSaved();
         photo.markSaved();
         try {
@@ -143,11 +139,8 @@ export function ParticipantForm({ initial }: { initial?: AdminParticipant }) {
         if (then === "list") router.push("/sharp/participants");
         else resetForNext();
       }
-      setDupes(null);
     } catch (err) {
-      const found = getDuplicates(err);
-      if (found) setDupes(found);
-      else toast.error(getErrorMessage(err));
+      toast.error(getErrorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -156,30 +149,12 @@ export function ParticipantForm({ initial }: { initial?: AdminParticipant }) {
   function submit(then: Then) {
     if (uploading) return toast.error("Hold on, the upload is still running.");
     if (!validate()) return toast.error("Please fix the highlighted fields.");
-    thenRef.current = then;
-    save(false, then);
+    save(then);
   }
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
     submit(editing ? "list" : "next");
-  }
-
-  async function markReturning(id: string) {
-    setReturningBusy(true);
-    try {
-      const p = await admin.logReturning(id);
-      toast.success(`Logged as meeting #${pad(p.number)} again. No new number used.`);
-      setDupes(null);
-      video.clear();
-      photo.clear();
-      if (thenRef.current === "list") router.push("/sharp/participants");
-      else resetForNext();
-    } catch (err) {
-      toast.error(getErrorMessage(err));
-    } finally {
-      setReturningBusy(false);
-    }
   }
 
   async function confirmDelete() {
@@ -332,27 +307,6 @@ export function ParticipantForm({ initial }: { initial?: AdminParticipant }) {
           )}
         </div>
       </div>
-
-      <ConfirmDialog
-        open={Boolean(dupes)}
-        title="Is this someone new?"
-        confirmLabel="Yes, a different person"
-        busy={busy || returningBusy}
-        onConfirm={() => save(true, thenRef.current)}
-        onCancel={() => setDupes(null)}
-      >
-        <p>Someone named <strong>{displayName.trim()}</strong> is already in the project. The project counts unique people, not encounters.</p>
-        <ul className="mt-4 space-y-2">
-          {dupes?.map((d) => (
-            <li key={d.id} className="flex items-center justify-between gap-3 rounded-lg bg-sand/60 px-3 py-2 text-ink">
-              <span>#{pad(d.number)} {d.displayName}</span>
-              <button type="button" disabled={returningBusy} onClick={() => markReturning(d.id)} className="text-xs font-medium underline underline-offset-4">
-                It&apos;s them, log as returning
-              </button>
-            </li>
-          ))}
-        </ul>
-      </ConfirmDialog>
 
       <ConfirmDialog
         open={deleteOpen}

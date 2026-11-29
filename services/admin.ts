@@ -35,8 +35,6 @@ export const discardUpload = (kind: "image" | "video", publicId: string) =>
   api.post("/admin/uploads/discard", { kind, publicId }).then((r) => r.data);
 export const setPublished = (id: string, isPublished: boolean) =>
   api.patch<AdminParticipant>(`/admin/participants/${id}/publish`, { isPublished }).then((r) => r.data);
-export const logReturning = (id: string) =>
-  api.post<AdminParticipant>(`/admin/participants/${id}/returning`).then((r) => r.data);
 export const deleteParticipant = (id: string) => api.delete(`/admin/participants/${id}`).then((r) => r.data);
 
 export const getSettings = () => api.get<AdminSettings>("/admin/settings").then((r) => r.data);
