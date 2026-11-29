@@ -4,6 +4,7 @@ import { JourneyRoad } from "@/components/JourneyRoad";
 import { LogoMark } from "@/components/LogoMark";
 import { PersonCard } from "@/components/PersonCard";
 import { ProgressBar } from "@/components/ProgressBar";
+import { TikTokButton } from "@/components/TikTokButton";
 import { ErrorState, EmptyState } from "@/components/ui/States";
 import { formatDate, formatNumber, pad } from "@/lib/format";
 import { VideoSources } from "@/components/VideoSources";
@@ -208,16 +209,19 @@ export default async function HomePage() {
             <div className="grid gap-8 md:grid-cols-3">
               {videos.map((p) => (
                 <figure key={p.number}>
-                  <video
-                    controls
-                    playsInline
-                    preload="none"
-                    poster={videoPoster(p.videoUrl, 640) ?? undefined}
-                    className="aspect-[4/5] w-full bg-ink object-cover"
-                    aria-label={`Video with ${p.displayName}`}
-                  >
-                    <VideoSources url={p.videoUrl} />
-                  </video>
+                  <div className="flex gap-3">
+                    <video
+                      controls
+                      playsInline
+                      preload="none"
+                      poster={videoPoster(p.videoUrl, 640) ?? undefined}
+                      className="aspect-[4/5] min-w-0 flex-1 bg-ink object-cover"
+                      aria-label={`Video with ${p.displayName}`}
+                    >
+                      <VideoSources url={p.videoUrl} />
+                    </video>
+                    <TikTokButton href={settings.socialLinks.tiktok} />
+                  </div>
                   <figcaption className="mt-3 text-sm">
                     <Link href={`/people/${pad(p.number)}`} className="underline underline-offset-4 hover:text-ember">
                       #{pad(p.number)} {p.displayName}

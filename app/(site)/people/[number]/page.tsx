@@ -4,12 +4,14 @@ import { notFound } from "next/navigation";
 import { AxiosError } from "axios";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Portrait } from "@/components/Portrait";
+import { TikTokButton } from "@/components/TikTokButton";
 import { ErrorState } from "@/components/ui/States";
 import { formatDate, pad } from "@/lib/format";
 import { VideoSources } from "@/components/VideoSources";
 import { optimize, videoPoster } from "@/lib/media";
+import { safe } from "@/lib/safe";
 import { SITE_URL } from "@/lib/site";
-import { getParticipant } from "@/services/public";
+import { getParticipant, getSettings } from "@/services/public";
 import type { ParticipantDetail } from "@/types";
 
 type Props = { params: Promise<{ number: string }> };
@@ -54,6 +56,7 @@ export default async function PersonPage({ params }: Props) {
   if (!person) notFound();
 
   const where = [person.location, person.eventName].filter(Boolean);
+  const settings = person.videoUrl ? await safe(getSettings()) : null;
 
   return (
     <article className="container-x py-10 sm:py-16">
@@ -102,16 +105,17 @@ export default async function PersonPage({ params }: Props) {
       </div>
 
       {person.videoUrl && (
-        <section className="mx-auto mt-16 max-w-3xl" aria-label={`Video with ${person.displayName}`}>
+        <section className="mx-auto mt-16 flex max-w-3xl gap-3 sm:gap-4" aria-label={`Video with ${person.displayName}`}>
           <video
             controls
             playsInline
             preload="metadata"
             poster={videoPoster(person.videoUrl, 1200) ?? undefined}
-            className="w-full bg-ink"
+            className="min-w-0 flex-1 bg-ink"
           >
             <VideoSources url={person.videoUrl} />
           </video>
+          <TikTokButton href={settings?.socialLinks.tiktok} />
         </section>
       )}
 
