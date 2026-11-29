@@ -5,6 +5,7 @@ import { Camera, Check, ImagePlus, RefreshCw, Trash2, Video, X } from "lucide-re
 import { VideoPreview } from "@/components/admin/VideoPreview";
 import { checkFile, uploadDirect, type MediaKind, type UploadHandle } from "@/lib/upload";
 import { formatRecorded } from "@/lib/videoThumb";
+import { useFileDrop } from "@/lib/useFileDrop";
 import * as admin from "@/services/admin";
 import type { UploadAsset } from "@/types";
 
@@ -146,10 +147,14 @@ export function MediaField({
   const showExisting = Boolean(existingUrl) && !upload.file && !removeExisting;
   const Icon = isVideo ? Video : ImagePlus;
 
-  const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files ?? []);
+  const take = (files: File[]) => {
     if (files.length > 1 && onMultiple) onMultiple(files);
     else upload.pick(files[0] ?? null);
+  };
+  const { over, dropProps } = useFileDrop(take);
+
+  const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    take(Array.from(e.target.files ?? []));
     e.target.value = ""; // allow picking the same file again
   };
 
@@ -181,12 +186,12 @@ export function MediaField({
         {hint && <span className="text-xs text-stone">{hint}</span>}
       </div>
 
-      <div className="rounded-xl border border-dashed border-ink/25 bg-white/40 p-4">
+      <div {...dropProps} className={`rounded-xl border border-dashed p-4 ${over ? "border-ember bg-ember/10" : "border-ink/25 bg-white/40"}`}>
         {upload.file ? (
           <div>
             <div className="flex gap-4">
               {isVideo ? (
-                <VideoPreview src={upload.preview ?? ""} className="w-28 sm:w-36" />
+                <VideoPreview src={upload.preview ?? ""} uploadedUrl={upload.asset?.url} className="w-28 sm:w-36" />
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={upload.preview ?? undefined} alt="Selected photo" className="aspect-[4/5] w-28 shrink-0 rounded-lg object-cover sm:w-36" />
@@ -253,7 +258,7 @@ export function MediaField({
                 <button type="button" onClick={() => onRemoveExisting(false)} className="underline underline-offset-4">Undo</button>
               </p>
             ) : (
-              <p className="text-sm text-stone">{isVideo ? "Pick a video from your phone, or record one now." : "Optional. The video thumbnail is used if you skip this."}</p>
+              <p className="text-sm text-stone">{isVideo ? "Drag a video here, pick one, or record one now." : "Optional. Drag a photo here or pick one. The video thumbnail is used if you skip this."}</p>
             )}
             {pickerButtons(false)}
             {upload.error && <p role="alert" className="text-sm text-red-700">{upload.error}</p>}

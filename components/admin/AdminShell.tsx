@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { LayoutDashboard, Layers, LogOut, Plus, Settings, Users } from "lucide-react";
 import { api, isUnauthorized } from "@/lib/api";
+import { useBlockStrayFileDrops } from "@/lib/useFileDrop";
 import * as admin from "@/services/admin";
 import { useToast } from "@/components/ui/Toast";
 import { Skeleton } from "@/components/ui/States";
@@ -24,6 +25,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const isLogin = pathname === "/sharp/login";
   const [email, setEmail] = useState<string | null>(null);
   const [checking, setChecking] = useState(!isLogin);
+  useBlockStrayFileDrops();
 
   // Any 401 from an admin call sends the user back to sign in.
   useEffect(() => {

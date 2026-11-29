@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
 import { getErrorMessage } from "@/lib/api";
 import { optimize } from "@/lib/media";
+import { useFileDrop } from "@/lib/useFileDrop";
 import * as admin from "@/services/admin";
 import type { AdminSettings } from "@/types";
 
@@ -17,6 +18,21 @@ export default function AdminSettingsPage() {
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const { over, dropProps } = useFileDrop((files) => pickHero(files[0]));
+
+  function pickHero(f: File | null): boolean {
+    if (f && !["image/jpeg", "image/png", "image/webp"].includes(f.type)) {
+      toast.error("Use a JPEG, PNG or WebP image.");
+      return false;
+    }
+    if (f && f.size > 10 * 1024 * 1024) {
+      toast.error("Images must be 10 MB or smaller");
+      return false;
+    }
+    setHero(f);
+    if (f) setRemoveHero(false);
+    return true;
+  }
 
   useEffect(() => {
     admin
@@ -118,12 +134,13 @@ export default function AdminSettingsPage() {
             // eslint-disable-next-line @next/next/no-img-element
             <img src={optimize(s.heroImageUrl, 600)!} alt="Current hero" className="mb-3 h-32 rounded-md object-cover" />
           )}
-          <input type="file" accept="image/jpeg,image/png,image/webp" className="field !p-2 text-sm"
-            onChange={(e) => {
-              const f = e.target.files?.[0] ?? null;
-              if (f && f.size > 10 * 1024 * 1024) { toast.error("Images must be 10 MB or smaller"); e.target.value = ""; return; }
-              setHero(f); if (f) setRemoveHero(false);
-            }} />
+          <div {...dropProps} className={`rounded-xl border border-dashed p-3 ${over ? "border-ember bg-ember/10" : "border-ink/25"}`}>
+            <p className="mb-2 text-sm text-stone">{hero ? <>Selected: <strong className="text-ink">{hero.name}</strong>. Save to use it.</> : "Drag an image here or choose one."}</p>
+            <input type="file" accept="image/jpeg,image/png,image/webp" className="field !p-2 text-sm"
+              onChange={(e) => {
+                if (!pickHero(e.target.files?.[0] ?? null)) e.target.value = "";
+              }} />
+          </div>
           {s.heroImageUrl && !hero && (
             <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={removeHero} onChange={(e) => setRemoveHero(e.target.checked)} /> Remove hero image</label>
           )}
