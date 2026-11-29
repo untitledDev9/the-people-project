@@ -112,6 +112,8 @@ export interface ParticipantPayload {
   consentConfirmed: boolean;
   isPublished: boolean;
   confirmNew: boolean;
+  /** Create only: ask for exactly this number. The server refuses it unless it is the next free one. */
+  participantNumber?: number;
   removePortrait: boolean;
   removeVideo: boolean;
   portraitAsset: UploadAsset | null;

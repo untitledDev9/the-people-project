@@ -36,6 +36,7 @@ interface Item {
   saving: boolean;
   saveError: string | null;
   duplicateOf: string | null; // name clash waiting for "different person"
+  confirmedNew: boolean; // the admin said this namesake is a different person
 }
 
 /** Numbers the next `count` people will get: empty numbers first, then brand-new ones. */
@@ -52,6 +53,58 @@ function takeNumber(slots: SlotInfo, num: number): SlotInfo {
   const vacant = slots.vacant.filter((n) => n !== num);
   const seq = Math.max(slots.seq ?? slots.next - 1, num);
   return { vacant, seq, next: vacant[0] ?? seq + 1 };
+}
+
+/** Lists numbers compactly, e.g. "#0003, #0011 to #0014". */
+function describeNumbers(numbers: number[]) {
+  const runs: [number, number][] = [];
+  for (const n of numbers) {
+    const run = runs[runs.length - 1];
+    if (run && n === run[1] + 1) run[1] = n;
+    else runs.push([n, n]);
+  }
+  return runs.map(([a, b]) => (a === b ? `#${pad(a)}` : `#${pad(a)} to #${pad(b)}`)).join(", ");
+}
+
+const isReady = (i: Item) => i.status === "done" && Boolean(i.name.trim()) && !i.duplicateOf;
+
+/** Why a row cannot be saved yet. */
+function blockedBecause(i: Item) {
+  if (i.status === "error") return "failed to upload";
+  if (i.status !== "done") return "is still uploading";
+  if (!i.name.trim()) return "needs a name";
+  return "has a name that is already used (answer the question on that row)";
+}
+
+/** The number on a row. Type another one and press Enter to give this video that number. */
+function NumberField({ value, disabled, onCommit, label }: { value: number | undefined; disabled: boolean; onCommit: (n: number) => void; label: string }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <label className="inline-flex items-center rounded-md bg-ink px-2 py-1 text-base font-semibold text-paper focus-within:ring-2 focus-within:ring-inset focus-within:ring-ember">
+      #
+      <input
+        inputMode="numeric"
+        enterKeyHint="done"
+        autoComplete="off"
+        disabled={disabled || value === undefined}
+        value={draft ?? (value === undefined ? "" : pad(value))}
+        onFocus={(e) => e.target.select()}
+        onChange={(e) => setDraft(e.target.value.replace(/\D/g, "").slice(0, 6))}
+        onBlur={() => {
+          if (draft && Number(draft) !== value) onCommit(Number(draft));
+          setDraft(null);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            e.currentTarget.blur();
+          } else if (e.key === "Escape") setDraft(null);
+        }}
+        aria-label={label}
+        className="w-[5ch] bg-transparent text-paper outline-none"
+      />
+    </label>
+  );
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -171,6 +224,7 @@ export function BulkUploader() {
         saving: false,
         saveError: null,
         duplicateOf: null,
+        confirmedNew: false,
       });
     }
     if (rejected.length) toast.error(rejected.slice(0, 3).join(" · ") + (rejected.length > 3 ? ` (+${rejected.length - 3} more)` : ""));
@@ -242,6 +296,32 @@ export function BulkUploader() {
     },
   });
 
+  /** Give a video the typed number by trading places with the video that holds it. */
+  function setNumber(id: string, wanted: number) {
+    if (!slots) return;
+    const from = pending.findIndex((p) => p.id === id);
+    const to = planned.indexOf(wanted);
+    if (from < 0) return;
+    if (to < 0) {
+      const taken = wanted < 1 || (wanted <= (slots.seq ?? slots.next - 1) && !slots.vacant.includes(wanted));
+      const why = taken ? `#${pad(wanted)} is already taken.` : `#${pad(wanted)} would leave a gap.`;
+      toast.error(`${why} You can use ${describeNumbers(planned)}.`);
+      return;
+    }
+    const other = pending[to].id;
+    setItems((prev) => {
+      const i = prev.findIndex((p) => p.id === id);
+      const j = prev.findIndex((p) => p.id === other);
+      if (i < 0 || j < 0) return prev;
+      const next = [...prev];
+      [next[i], next[j]] = [next[j], next[i]];
+      return next;
+    });
+    toast.success(`Now #${pad(wanted)}. The video that had it is now #${pad(planned[from])}.`);
+    // The row may have jumped off screen, so bring it back into view.
+    setTimeout(() => document.getElementById(`row-${id}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 50);
+  }
+
   /** Re-read the numbers from the server, then ask for confirmation. */
   async function reviewNumbers() {
     try {
@@ -263,7 +343,7 @@ export function BulkUploader() {
   }
 
   /** Save one row. Returns true when it was created. */
-  async function saveOne(id: string, confirmNew: boolean): Promise<boolean> {
+  async function saveOne(id: string, participantNumber: number | undefined): Promise<boolean> {
     const it = itemsRef.current.find((i) => i.id === id);
     if (!it || !it.asset || !it.name.trim() || it.savedNumber !== null) return false;
     patch(id, { saving: true, saveError: null, duplicateOf: null });
@@ -277,7 +357,8 @@ export function BulkUploader() {
         location: location.trim(),
         consentConfirmed: it.consent,
         isPublished: it.consent,
-        confirmNew,
+        confirmNew: it.confirmedNew,
+        participantNumber,
         removePortrait: false,
         removeVideo: false,
         portraitAsset: null,
@@ -294,14 +375,13 @@ export function BulkUploader() {
     }
   }
 
-  async function saveAll() {
+  async function saveAll(batch: { id: string; number: number | undefined }[]) {
     setSaving(true);
-    // One at a time and in the order shown, so numbers follow the order of the list.
+    // One at a time, in number order. Stop at the first failure so no number gets skipped.
     let saved = 0;
-    for (const it of itemsRef.current) {
-      if (it.status === "done" && it.name.trim() && it.savedNumber === null && !it.duplicateOf) {
-        if (await saveOne(it.id, false)) saved++;
-      }
+    for (const row of batch) {
+      if (!(await saveOne(row.id, row.number))) break;
+      saved++;
     }
     try {
       localStorage.setItem(META_KEY, JSON.stringify({ location: location.trim(), eventName: eventName.trim() }));
@@ -311,19 +391,23 @@ export function BulkUploader() {
     setSaving(false);
     refreshSlots();
     if (saved) toast.success(`Saved ${saved} ${saved === 1 ? "person" : "people"}`);
-    else toast.error("Nothing to save yet. Each video needs to finish uploading and have a name.");
+    if (saved < batch.length) toast.error(`Stopped with ${batch.length - saved} not saved, so no number is skipped. Check the marked video, then save again.`);
   }
 
   const pending = items.filter((i) => i.savedNumber === null);
-  const ready = pending.filter((i) => i.status === "done" && i.name.trim() && !i.duplicateOf);
   const uploadingCount = pending.filter((i) => i.status === "uploading" || i.status === "queued").length;
   const savedItems = items.filter((i) => i.savedNumber !== null);
   // Every row shows a number straight away, from its place in the list.
   const planned = slots ? predictNumbers(pending.length, slots) : [];
   const plannedFor = (id: string): number | undefined => planned[pending.findIndex((p) => p.id === id)];
-  // Rows that are not ready are skipped on save, so the ready ones below them move up.
-  const readyNumbers = slots ? predictNumbers(ready.length, slots) : [];
-  const anyShifted = ready.some((r, i) => readyNumbers[i] !== plannedFor(r.id));
+  // Saving runs down the list and stops at the first row that is not ready, so no number is skipped.
+  const blockedAt = pending.findIndex((i) => !isReady(i));
+  const saveable = blockedAt < 0 ? pending : pending.slice(0, blockedAt);
+  const blocker = blockedAt < 0 ? null : pending[blockedAt];
+  const waiting = pending.filter(isReady).length - saveable.length;
+  const blockerText = blocker
+    ? `${planned[blockedAt] !== undefined ? `#${pad(planned[blockedAt])}` : "A video"} ${blockedBecause(blocker)}.`
+    : "";
 
   return (
     <div className="max-w-3xl">
@@ -331,7 +415,7 @@ export function BulkUploader() {
       <h1 className="display mt-2 text-4xl sm:text-5xl">Add many at once</h1>
       <p className="mt-3 text-sm text-stone">
         Drag in or pick as many videos as you like. They upload in the background, a few at a time. Give each one a name, then save them all.
-        {slots && <> The next number is <strong className="text-ink">#{pad(slots.next)}</strong>{slots.vacant.length ? " (empty numbers are filled first)" : ""}. Each video shows the number it is set to get. Drag a row by its handle, or use the arrows, to change the order. You confirm the numbers before anything is saved.</>}
+        {slots && <> The next number is <strong className="text-ink">#{pad(slots.next)}</strong>{slots.vacant.length ? " (empty numbers are filled first)" : ""}. Each video shows the number it will get. Type over a number to change it, or drag rows and use the arrows. Numbers are never repeated or skipped, and you confirm them before anything is saved.</>}
       </p>
 
       {draggingFiles && (
@@ -375,6 +459,7 @@ export function BulkUploader() {
           {pending.map((it, idx) => (
             <li
               key={it.id}
+              id={`row-${it.id}`}
               {...rowDropProps(it.id)}
               className={`rounded-xl border p-4 ${overId === it.id && dragId !== it.id ? "border-ember bg-ember/10" : "border-ink/15 bg-white/50"} ${dragId === it.id ? "opacity-50" : ""}`}
             >
@@ -400,9 +485,12 @@ export function BulkUploader() {
                   <div className="flex items-start justify-between gap-2">
                     <p className="min-w-0 flex-1 truncate text-sm font-medium">
                       <span className="mb-1.5 block">
-                        <span className="rounded-md bg-ink px-2 py-1 text-base font-semibold text-paper">
-                          {plannedFor(it.id) !== undefined ? `#${pad(plannedFor(it.id)!)}` : "#…"}
-                        </span>
+                        <NumberField
+                          value={plannedFor(it.id)}
+                          disabled={saving}
+                          onCommit={(n) => setNumber(it.id, n)}
+                          label={`Number for ${it.file.name}`}
+                        />
                         {!it.name.trim() && <span className="ml-2 rounded bg-sand px-1.5 py-0.5 text-xs font-normal text-stone">needs name</span>}
                       </span>
                       {it.file.name}{" "}
@@ -445,7 +533,7 @@ export function BulkUploader() {
 
                   <input
                     value={it.name}
-                    onChange={(e) => patch(it.id, { name: e.target.value, duplicateOf: null })}
+                    onChange={(e) => patch(it.id, { name: e.target.value, duplicateOf: null, confirmedNew: false })}
                     maxLength={80}
                     autoComplete="off"
                     placeholder="Display name *"
@@ -461,8 +549,8 @@ export function BulkUploader() {
                     <div role="alert" className="mt-3 rounded-lg bg-sand/70 p-3 text-sm">
                       Someone named <strong>{it.name.trim()}</strong> is already in the project ({it.duplicateOf}).
                       <div className="mt-2 flex flex-wrap gap-3">
-                        <button type="button" disabled={it.saving} onClick={() => saveOne(it.id, true)} className="font-medium underline underline-offset-4">
-                          A different person, save{planned[0] !== undefined ? ` as #${pad(planned[0])}` : ""}
+                        <button type="button" onClick={() => patch(it.id, { duplicateOf: null, confirmedNew: true })} className="font-medium underline underline-offset-4">
+                          A different person, keep
                         </button>
                         <button type="button" onClick={() => patch(it.id, { duplicateOf: null, name: "" })} className="text-stone underline underline-offset-4">
                           Change the name
@@ -502,14 +590,14 @@ export function BulkUploader() {
 
       <div className="sticky bottom-0 z-10 -mx-5 mt-8 border-t border-ink/10 bg-paper/95 px-5 py-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0 sm:backdrop-blur-none">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <button type="button" onClick={reviewNumbers} disabled={saving || ready.length === 0} className="btn-solid">
-            {saving ? "Saving…" : ready.length ? `Review & save ${ready.length}` : "Save"}
+          <button type="button" onClick={reviewNumbers} disabled={saving || saveable.length === 0} className="btn-solid">
+            {saving ? "Saving…" : saveable.length ? `Review & save ${saveable.length}` : "Save"}
           </button>
           <Link href="/sharp/participants" className="btn-outline">Done</Link>
           {pending.length > 0 && (
             <p className="text-sm text-stone sm:ml-2">
               {uploadingCount > 0 ? `${uploadingCount} still uploading. Keep this page open. ` : ""}
-              {pending.length - ready.length - uploadingCount > 0 ? "Some still need a name." : ""}
+              {blocker && !saving ? `${blockerText} Videos from there down wait, so no number is skipped.` : ""}
             </p>
           )}
         </div>
@@ -518,26 +606,25 @@ export function BulkUploader() {
       <ConfirmDialog
         open={confirmOpen}
         title="Confirm the numbers"
-        confirmLabel={`Confirm & save ${ready.length}`}
+        confirmLabel={`Confirm & save ${saveable.length}`}
         busy={saving}
         onConfirm={() => {
           setConfirmOpen(false);
-          saveAll();
+          saveAll(saveable.map((r, i) => ({ id: r.id, number: planned[i] })));
         }}
         onCancel={() => setConfirmOpen(false)}
       >
         <p>These people will be saved in this order with these numbers. Numbers never change afterwards.</p>
-        {anyShifted && (
+        {waiting > 0 && (
           <p role="alert" className="mt-3 rounded-lg bg-ember/15 px-3 py-2 text-ink">
-            Some videos above these are not ready, so some numbers differ from the list. To keep the order, cancel and finish those first.
+            {waiting} ready {waiting === 1 ? "video is" : "videos are"} not included because {blockerText} To include more, cancel and finish that one, remove it, or give it a later number.
           </p>
         )}
         <ul className="mt-4 max-h-64 space-y-1.5 overflow-y-auto">
-          {ready.map((r, i) => (
+          {saveable.map((r, i) => (
             <li key={r.id} className="flex items-center justify-between gap-3 rounded-lg bg-sand/60 px-3 py-2 text-ink">
               <span className="min-w-0 truncate">
-                <strong>#{readyNumbers[i] !== undefined ? pad(readyNumbers[i]) : "?"}</strong> {r.name.trim()}
-                {readyNumbers[i] !== plannedFor(r.id) && <span className="text-xs text-stone"> (listed as #{pad(plannedFor(r.id)!)})</span>}
+                <strong>#{planned[i] !== undefined ? pad(planned[i]) : "?"}</strong> {r.name.trim()}
               </span>
               <span className="shrink-0 text-xs text-stone">{r.consent ? "published" : "draft"}</span>
             </li>
