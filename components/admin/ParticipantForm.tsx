@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Trash2 } from "lucide-react";
 import { MediaField, useMediaUpload } from "@/components/admin/MediaField";
+import { MonthYearField } from "@/components/admin/MonthYearField";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
 import { getDuplicates, getErrorMessage } from "@/lib/api";
@@ -78,7 +79,7 @@ export function ParticipantForm({ initial }: { initial?: AdminParticipant }) {
   function validate(): boolean {
     const e: Errors = {};
     if (!displayName.trim()) e.displayName = "Display name is required.";
-    if (!dateMet) e.dateMet = "Date met is required.";
+    if (!dateMet) e.dateMet = "Month met is required.";
     if (quote.length > 300) e.quote = "Keep the quote under 300 characters.";
     if (biography.length > 2000) e.biography = "Keep the introduction under 2,000 characters.";
     if (published && !consent) e.publish = "Confirm consent before publishing.";
@@ -286,8 +287,8 @@ export function ParticipantForm({ initial }: { initial?: AdminParticipant }) {
             More details <span className="font-normal text-stone">(date, place, event, introduction, quote, photo)</span>
           </summary>
           <div className="mt-6 grid gap-6 sm:grid-cols-2">
-            <Field label="Date met *" error={errors.dateMet}>
-              <input type="date" value={dateMet} onChange={(e) => setDateMet(e.target.value)} className="field" aria-invalid={Boolean(errors.dateMet)} />
+            <Field label="Month met *" error={errors.dateMet}>
+              <MonthYearField value={dateMet} onChange={setDateMet} invalid={Boolean(errors.dateMet)} />
             </Field>
             <Field label="Location">
               <input value={location} onChange={(e) => setLocation(e.target.value)} maxLength={120} className="field" />

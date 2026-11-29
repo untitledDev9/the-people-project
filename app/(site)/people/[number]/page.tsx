@@ -75,7 +75,7 @@ export default async function PersonPage({ params }: Props) {
 
           <dl className="mt-8 grid grid-cols-2 gap-6 border-y border-ink/15 py-6 text-sm">
             <div>
-              <dt className="text-stone">Met on</dt>
+              <dt className="text-stone">Met in</dt>
               <dd className="mt-1 font-medium">{formatDate(person.dateMet)}</dd>
             </div>
             {where.length > 0 && (

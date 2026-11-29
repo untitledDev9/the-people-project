@@ -7,6 +7,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
 import { getDuplicates, getErrorMessage } from "@/lib/api";
 import { pad } from "@/lib/format";
+import { MonthYearField } from "@/components/admin/MonthYearField";
 import { VideoPreview } from "@/components/admin/VideoPreview";
 import { takePendingFiles } from "@/lib/pendingFiles";
 import { formatRecorded } from "@/lib/videoThumb";
@@ -349,8 +350,8 @@ export function BulkUploader() {
       <fieldset className="mt-6 grid gap-4 rounded-xl border border-ink/15 p-4 sm:grid-cols-3 sm:p-5">
         <legend className="eyebrow px-2">Applies to everyone in this batch</legend>
         <div>
-          <span className="label">Date met</span>
-          <input type="date" value={dateMet} onChange={(e) => setDateMet(e.target.value)} className="field" />
+          <span className="label">Month met</span>
+          <MonthYearField value={dateMet} onChange={setDateMet} />
         </div>
         <div>
           <span className="label">Location</span>

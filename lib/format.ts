@@ -4,8 +4,8 @@ export function formatDate(iso: string | null | undefined, style: "long" | "shor
   if (!iso) return "";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
+  // Only the month and year are ever shown.
   return d.toLocaleDateString("en-GB", {
-    day: "numeric",
     month: style === "long" ? "long" : "short",
     year: "numeric",
     timeZone: "UTC",

@@ -100,13 +100,11 @@ export function formatDuration(seconds: number | null | undefined) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-/** When the clip was recorded (the file's own timestamp), e.g. "24 Nov, 15:42". */
+/** When the clip was recorded (the file's own timestamp), e.g. "Nov 2026". */
 export function formatRecorded(file: File) {
   if (!file.lastModified) return "";
-  return new Date(file.lastModified).toLocaleString("en-GB", {
-    day: "numeric",
+  return new Date(file.lastModified).toLocaleDateString("en-GB", {
     month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
+    year: "numeric",
   });
 }
