@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { JourneyRoad } from "@/components/JourneyRoad";
+import { LogoMark } from "@/components/LogoMark";
 import { PersonCard } from "@/components/PersonCard";
 import { ProgressBar } from "@/components/ProgressBar";
 import { ErrorState, EmptyState } from "@/components/ui/States";
@@ -7,6 +9,7 @@ import { formatDate, formatNumber, pad } from "@/lib/format";
 import { VideoSources } from "@/components/VideoSources";
 import { optimize, videoPoster } from "@/lib/media";
 import { safe } from "@/lib/safe";
+import { STORY, STORY_HEADLINE, STORY_PROMISE } from "@/lib/story";
 import { getLatest, getSettings, getStats } from "@/services/public";
 
 export default async function HomePage() {
@@ -20,7 +23,8 @@ export default async function HomePage() {
     );
   }
 
-  const heroImg = optimize(settings.heroImageUrl, 1400);
+  // The bundled demo picture is only a placeholder, so the hero shows its own artwork instead.
+  const heroImg = settings.heroImageUrl?.includes("/demo/") ? null : optimize(settings.heroImageUrl, 1400);
   const videos = (latest ?? []).filter((p) => p.videoUrl).slice(0, 3);
   const socials = [
     { label: "TikTok", href: settings.socialLinks.tiktok },
@@ -31,45 +35,56 @@ export default async function HomePage() {
   return (
     <>
       {/* HERO */}
-      <section className="relative overflow-hidden bg-ink text-paper">
+      <section className="relative isolate overflow-hidden bg-ink text-paper">
         {heroImg && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={heroImg}
-            alt=""
-            fetchPriority="high"
-            className="absolute inset-0 size-full object-cover opacity-35"
-          />
+          <img src={heroImg} alt="" fetchPriority="high" className="absolute inset-0 -z-20 size-full object-cover opacity-25" />
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/60 to-ink/30" aria-hidden />
-        <div className="container-x relative flex min-h-[calc(100svh-4rem)] flex-col justify-end pb-10 pt-24 sm:pb-16">
-          <p className="eyebrow animate-rise text-paper/60">{settings.brandName}</p>
-          <h1 className="display mt-5 animate-rise text-[2.6rem] leading-[0.98] [animation-delay:80ms] sm:text-7xl lg:text-8xl">
-            {settings.projectName.toUpperCase()}
-          </h1>
-          <p className="display mt-5 max-w-2xl animate-rise text-xl italic text-paper/85 [animation-delay:160ms] sm:text-3xl">
-            “{settings.tagline}”
-          </p>
-          <p className="mt-6 max-w-xl animate-rise text-base leading-relaxed text-paper/70 [animation-delay:240ms]">
-            {settings.description}
-          </p>
+        {/* A faint map grid with a warm glow where the road leads. */}
+        <div
+          aria-hidden
+          className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_1px_1px,rgb(243_239_230/0.13)_1px,transparent_0)] bg-[size:28px_28px] [mask-image:linear-gradient(to_bottom,transparent,black_45%,black)]"
+        />
+        <div aria-hidden className="absolute -right-40 bottom-0 -z-10 size-[38rem] rounded-full bg-ember/25 blur-[120px]" />
 
-          <div className="mt-10 animate-rise [animation-delay:320ms]">
-            <p className="display flex items-baseline gap-3 leading-none tabular-nums">
-              <span className="text-[4.2rem] sm:text-[8rem] lg:text-[11rem]">{pad(stats.total)}</span>
-              <span className="text-2xl text-paper/50 sm:text-5xl lg:text-6xl">/ {stats.target}</span>
-            </p>
-            <div className="mt-5 max-w-3xl">
-              <ProgressBar percent={stats.percent} tone="light" label="Project progress" />
-              <p className="mt-3 text-xs uppercase tracking-[0.22em] text-paper/60">
-                {stats.total === 0
-                  ? "The journey is about to begin"
-                  : `${formatNumber(stats.total)} unique ${stats.total === 1 ? "person" : "people"} met · ${stats.percent}% complete`}
+        <div className="container-x flex min-h-[calc(100svh-4rem)] flex-col justify-between gap-10 py-10 sm:py-12">
+          <div className="flex animate-rise items-center gap-4">
+            <LogoMark tone="light" className="size-12 shrink-0 sm:size-14" />
+            <p className="text-[11px] font-medium uppercase tracking-[0.28em] text-paper/70">{settings.brandName}</p>
+          </div>
+
+          <div className="grid items-end gap-8 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              <h1 className="display animate-rise text-[2.6rem] leading-[0.98] [animation-delay:80ms] sm:text-6xl xl:text-7xl">
+                {settings.projectName.toUpperCase()}
+              </h1>
+              <p className="display mt-4 animate-rise text-xl italic text-paper/85 [animation-delay:160ms] sm:text-2xl">
+                “{settings.tagline}”
               </p>
+              {/* Left out on phones so the road shows sooner. */}
+              <p className="mt-4 hidden max-w-xl animate-rise text-base leading-relaxed text-paper/70 [animation-delay:240ms] sm:block">
+                {settings.description}
+              </p>
+            </div>
+            <div className="animate-rise [animation-delay:320ms] lg:col-span-5">
+              <p className="display flex items-baseline gap-3 leading-none tabular-nums lg:justify-end">
+                <span className="text-[5rem] sm:text-[8rem]">{pad(stats.total)}</span>
+                <span className="text-2xl text-paper/50 sm:text-4xl">/ {stats.target}</span>
+              </p>
+              <div className="mt-4">
+                <ProgressBar percent={stats.percent} tone="light" label="Project progress" />
+                <p className="mt-3 text-xs uppercase tracking-[0.22em] text-paper/60 lg:text-right">
+                  {stats.total === 0
+                    ? "The journey is about to begin"
+                    : `${formatNumber(stats.total)} unique ${stats.total === 1 ? "person" : "people"} met · ${stats.percent}% complete`}
+                </p>
+              </div>
             </div>
           </div>
 
-          <div className="mt-10 flex animate-rise flex-col gap-3 [animation-delay:400ms] sm:flex-row">
+          <JourneyRoad people={latest ?? []} startDate={stats.startDate} nextMilestone={stats.nextMilestone} target={stats.target} />
+
+          <div className="flex animate-rise flex-col gap-3 [animation-delay:400ms] sm:flex-row">
             <Link href="/people" className="btn-light">
               Explore the People <ArrowRight className="size-4" />
             </Link>
@@ -82,27 +97,23 @@ export default async function HomePage() {
 
       {/* THE JOURNEY */}
       <section className="container-x py-24 sm:py-36">
-        <div className="grid gap-10 lg:grid-cols-12">
-          <p className="eyebrow lg:col-span-3">The journey</p>
-          <div className="lg:col-span-9">
-            <h2 className="display text-4xl leading-[1.08] sm:text-6xl">
-              What happens when you step outside your comfort zone and start meeting people you&apos;ve never met before?
-            </h2>
-            <div className="mt-10 grid gap-6 text-lg leading-relaxed text-ink/75 sm:grid-cols-2 sm:gap-10">
-              <p>
-                I&apos;m setting out to meet 5,000 unique people. Different backgrounds, different personalities,
-                different stories.
-              </p>
-              <p>
-                Some introductions will last seconds. Some might turn into lifelong connections. I don&apos;t know
-                what I&apos;ll discover along the way. That&apos;s the beauty of it.
-              </p>
-            </div>
-            <Link href="/about" className="mt-10 inline-flex items-center gap-2 text-sm font-medium underline underline-offset-8 hover:text-ember">
-              Read the full story <ArrowRight className="size-4" />
-            </Link>
-          </div>
-        </div>
+        <p className="eyebrow">Why I started</p>
+        <h2 className="display mt-4 max-w-4xl text-4xl leading-[1.08] sm:text-6xl">{STORY_HEADLINE}</h2>
+        <ol className="mt-14 grid gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-8">
+          {STORY.map((chapter, i) => (
+            <li key={chapter.title} className="border-t border-ink/20 pt-5">
+              <span className="display text-3xl text-ember">{String(i + 1).padStart(2, "0")}</span>
+              <h3 className="display mt-3 text-2xl leading-snug">{chapter.title}</h3>
+              <p className="mt-3 leading-relaxed text-ink/75">{chapter.short}</p>
+            </li>
+          ))}
+        </ol>
+        <blockquote className="display mt-16 max-w-3xl border-l-2 border-ember pl-6 text-2xl italic leading-snug sm:text-3xl">
+          {STORY_PROMISE}
+        </blockquote>
+        <Link href="/about" className="mt-10 inline-flex items-center gap-2 text-sm font-medium underline underline-offset-8 hover:text-ember">
+          Read the full story <ArrowRight className="size-4" />
+        </Link>
       </section>
 
       {/* LATEST PEOPLE */}
