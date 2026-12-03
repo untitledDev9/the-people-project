@@ -13,6 +13,9 @@ export function videoPoster(url: string | null | undefined, width = 800): string
   return url.replace("/upload/", `/upload/so_1,f_jpg,q_auto,c_limit,w_${width}/`).replace(/\.\w+$/, ".jpg");
 }
 
+/** Uploads shrunk to a web-ready MP4 before they were stored (see signUpload on the server). */
+const isCompressed = (url: string) => url.includes("/5000-people/videos/c/");
+
 /**
  * Sources to try in order: a web-safe H.264 MP4 (iPhone HEVC .mov will not play in every browser),
  * then the original upload. Non-Cloudinary URLs (demo clips) are returned as they are.
@@ -20,6 +23,8 @@ export function videoPoster(url: string | null | undefined, width = 800): string
 export function videoSources(url: string | null | undefined): { src: string; type?: string }[] {
   if (!url) return [];
   if (!isCloudinary(url)) return [{ src: url }];
+  // Asking for a converted copy of these would only store the same video twice.
+  if (isCompressed(url)) return [{ src: url, type: "video/mp4" }];
   const h264 = url.replace("/upload/", "/upload/f_mp4,vc_h264,q_auto/").replace(/\.\w+$/, ".mp4");
   return h264 === url ? [{ src: url }] : [{ src: h264, type: "video/mp4" }, { src: url }];
 }

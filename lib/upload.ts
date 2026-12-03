@@ -76,7 +76,7 @@ export function uploadDirect(file: File, kind: MediaKind, onProgress: (percent: 
   }
 
   async function run(): Promise<UploadAsset> {
-    const sign = await admin.signUpload(kind);
+    const sign = await admin.signUpload(kind, file.size);
     let result: any;
 
     if (file.size <= CHUNK_FROM) {
