@@ -1,5 +1,5 @@
 import { api } from "@/lib/api";
-import type { AdminOverview, AdminParticipant, AdminSettings, Paginated, ParticipantPayload, SlotInfo } from "@/types";
+import type { AdminMoment, AdminOverview, AdminParticipant, AdminSettings, Paginated, ParticipantPayload, SlotInfo, UploadAsset } from "@/types";
 
 export const login = (email: string, password: string) =>
   api.post<{ email: string }>("/admin/auth/login", { email, password }).then((r) => r.data);
@@ -36,6 +36,14 @@ export const discardUpload = (kind: "image" | "video", publicId: string) =>
 export const setPublished = (id: string, isPublished: boolean) =>
   api.patch<AdminParticipant>(`/admin/participants/${id}/publish`, { isPublished }).then((r) => r.data);
 export const deleteParticipant = (id: string) => api.delete(`/admin/participants/${id}`).then((r) => r.data);
+
+export const listMoments = (page: number) =>
+  api.get<Paginated<AdminMoment>>("/admin/moments", { params: { page, limit: 12 } }).then((r) => r.data);
+export const createMoment = (body: { kind: "image" | "video"; asset: UploadAsset; caption: string; consentConfirmed: boolean; isPublished: boolean }) =>
+  api.post<AdminMoment>("/admin/moments", body).then((r) => r.data);
+export const updateMoment = (id: string, body: { caption?: string; consentConfirmed?: boolean; isPublished?: boolean }) =>
+  api.patch<AdminMoment>(`/admin/moments/${id}`, body).then((r) => r.data);
+export const deleteMoment = (id: string) => api.delete(`/admin/moments/${id}`).then((r) => r.data);
 
 export const getSettings = () => api.get<AdminSettings>("/admin/settings").then((r) => r.data);
 export const updateSettings = (form: FormData) => api.put<AdminSettings>("/admin/settings", form).then((r) => r.data);

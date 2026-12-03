@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { JourneyRoad } from "@/components/JourneyRoad";
 import { LogoMark } from "@/components/LogoMark";
+import { MomentCard } from "@/components/MomentCard";
 import { PersonCard } from "@/components/PersonCard";
 import { ProgressBar } from "@/components/ProgressBar";
 import { TikTokButton } from "@/components/TikTokButton";
@@ -11,10 +12,15 @@ import { VideoSources } from "@/components/VideoSources";
 import { optimize, videoPoster } from "@/lib/media";
 import { safe } from "@/lib/safe";
 import { STORY, STORY_HEADLINE, STORY_PROMISE } from "@/lib/story";
-import { getLatest, getSettings, getStats } from "@/services/public";
+import { getLatest, getMoments, getSettings, getStats } from "@/services/public";
 
 export default async function HomePage() {
-  const [settings, stats, latest] = await Promise.all([safe(getSettings()), safe(getStats()), safe(getLatest(8))]);
+  const [settings, stats, latest, moments] = await Promise.all([
+    safe(getSettings()),
+    safe(getStats()),
+    safe(getLatest(8)),
+    safe(getMoments({ limit: 3 })),
+  ]);
 
   if (!settings || !stats) {
     return (
@@ -201,7 +207,18 @@ export default async function HomePage() {
         <p className="eyebrow">Behind the journey</p>
         <h2 className="display mt-3 text-4xl sm:text-6xl">Moments from the road</h2>
         <div className="mt-12">
-          {videos.length === 0 ? (
+          {moments?.items.length ? (
+            <>
+              <div className="grid gap-x-8 gap-y-12 md:grid-cols-3">
+                {moments.items.map((m) => (
+                  <MomentCard key={m.id} moment={m} tiktok={settings.socialLinks.tiktok} />
+                ))}
+              </div>
+              <Link href="/moments" className="mt-12 inline-flex items-center gap-2 text-sm font-medium underline underline-offset-8 hover:text-ember">
+                See all moments <ArrowRight className="size-4" />
+              </Link>
+            </>
+          ) : videos.length === 0 ? (
             <EmptyState title="Videos are on their way.">
               Short clips and memorable moments will appear here as people share them.
             </EmptyState>

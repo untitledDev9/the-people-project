@@ -8,6 +8,7 @@ import { Menu, X } from "lucide-react";
 const links = [
   { href: "/", label: "Home" },
   { href: "/people", label: "The People" },
+  { href: "/moments", label: "Moments" },
   { href: "/about", label: "About" },
   { href: "/#follow", label: "Follow the Journey" },
 ];
@@ -47,7 +48,7 @@ export function SiteHeader() {
           </span>
         </Link>
 
-        <nav aria-label="Main" className="hidden items-center gap-9 md:flex">
+        <nav aria-label="Main" className="hidden items-center gap-6 md:flex lg:gap-9">
           {links.map((l) => (
             <Link
               key={l.href}

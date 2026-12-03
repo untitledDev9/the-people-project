@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { LayoutDashboard, Layers, LogOut, Plus, Settings, Users } from "lucide-react";
+import { Clapperboard, LayoutDashboard, Layers, LogOut, Plus, Settings, Users } from "lucide-react";
 import { api, isUnauthorized } from "@/lib/api";
 import { useBlockStrayFileDrops } from "@/lib/useFileDrop";
 import * as admin from "@/services/admin";
@@ -15,6 +15,7 @@ const nav = [
   { href: "/sharp/participants", label: "Participants", icon: Users, exact: false },
   { href: "/sharp/participants/new", label: "Add Participant", icon: Plus, exact: true },
   { href: "/sharp/participants/bulk", label: "Add Many", icon: Layers, exact: true },
+  { href: "/sharp/moments", label: "Moments", icon: Clapperboard, exact: false },
   { href: "/sharp/settings", label: "Settings", icon: Settings, exact: false },
 ];
 

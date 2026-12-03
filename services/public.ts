@@ -1,5 +1,5 @@
 import { api } from "@/lib/api";
-import type { ParticipantDetail, Paginated, PublicParticipant, SiteSettings, Stats } from "@/types";
+import type { Moment, ParticipantDetail, Paginated, PublicParticipant, SiteSettings, Stats } from "@/types";
 
 export interface DirectoryQuery {
   page?: number;
@@ -17,5 +17,7 @@ export const getLatest = (limit = 8) =>
 export const getParticipants = (params: DirectoryQuery) =>
   api.get<Paginated<PublicParticipant>>("/participants", { params }).then((r) => r.data);
 export const getParticipant = (n: number) => api.get<ParticipantDetail>(`/participants/${n}`).then((r) => r.data);
+export const getMoments = (params: { page?: number; limit?: number }) =>
+  api.get<Paginated<Moment>>("/moments", { params }).then((r) => r.data);
 export const getFilters = () =>
   api.get<{ locations: string[]; events: string[] }>("/participants/filters").then((r) => r.data);

@@ -81,6 +81,20 @@ export interface AdminOverview {
   nextMilestone: number | null;
 }
 
+/** A behind-the-scenes clip or photo. */
+export interface Moment {
+  id: string;
+  kind: "video" | "image";
+  url: string;
+  caption: string;
+  createdAt: string;
+}
+
+export interface AdminMoment extends Moment {
+  consentConfirmed: boolean;
+  isPublished: boolean;
+}
+
 /** A file already uploaded straight to Cloudinary by the browser. */
 export interface UploadAsset {
   url: string;

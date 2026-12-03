@@ -23,6 +23,7 @@ export function SiteFooter({ settings }: { settings: SiteSettings | null }) {
           </div>
           <FooterList title="Explore">
             <Link href="/people">The People</Link>
+            <Link href="/moments">Behind the scenes</Link>
             <Link href="/about">About the project</Link>
             <Link href="/#milestones">Milestones</Link>
           </FooterList>
