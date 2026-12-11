@@ -249,6 +249,7 @@ function PostRow({ post, busy, run }: { post: SocialPost; busy: boolean; run: Ru
   const label = PLATFORM_LABELS[post.platform];
   const retryable = ["failed", "requires_reconnection", "needs_review"].includes(post.status);
   const [url, setUrl] = useState("");
+  const [again, setAgain] = useState(false);
 
   return (
     <li className="rounded-lg border border-ink/10 bg-white/40 px-3 py-2">
@@ -266,6 +267,24 @@ function PostRow({ post, busy, run }: { post: SocialPost; busy: boolean; run: Ru
         <a href={post.url} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs underline underline-offset-4">
           View post <ExternalLink className="size-3" />
         </a>
+      )}
+      {post.status === "published" && (
+        <>
+          <button className="ml-3 mt-1 inline-flex min-h-8 items-center gap-1 text-xs text-stone underline underline-offset-4 hover:text-ink" disabled={busy} onClick={() => setAgain(true)}>
+            <RefreshCw className="size-3" /> Post again
+          </button>
+          <ConfirmDialog
+            open={again}
+            title={`Post again to ${label}?`}
+            confirmLabel="Post again"
+            destructive
+            busy={busy}
+            onConfirm={() => { setAgain(false); run(() => social.repostPost(post.id), `Posting to ${label} again`); }}
+            onCancel={() => setAgain(false)}
+          >
+            Use this only after you have <strong>deleted the video from {label}</strong>. If the old post is still there, the video will be posted twice.
+          </ConfirmDialog>
+        </>
       )}
       {retryable && (
         <div className="mt-2 flex flex-wrap items-center gap-2">

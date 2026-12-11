@@ -28,6 +28,7 @@ export const draftCaptions = (id: string, platforms: Platform[]) =>
     .then((r) => r.data);
 export const rewriteWaiting = () => api.post<{ total: number }>(`${base}/ai/rewrite-waiting`).then((r) => r.data);
 export const retryPost = (id: string) => api.post(`${base}/posts/${id}/retry`).then((r) => r.data);
+export const repostPost = (id: string) => api.post(`${base}/posts/${id}/repost`).then((r) => r.data);
 export const resolvePost = (id: string, url: string) => api.post(`${base}/posts/${id}/resolve`, { url }).then((r) => r.data);
 export const getSettings = () => api.get<SocialSettings>(`${base}/settings`).then((r) => r.data);
 export const updateSettings = (body: Partial<SocialSettings>) =>
