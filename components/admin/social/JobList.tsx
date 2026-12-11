@@ -25,12 +25,13 @@ export function JobList({ view }: { view: "queue" | "history" }) {
     }
   }, [view, page]);
 
-  // Statuses change on the server, so keep them current while the tab is open.
+  // Statuses change on the server, so keep them current while the tab is open. Faster while a video is uploading.
+  const active = Boolean(data?.items.some((j) => j.posts.some((p) => p.progress || p.status === "processing" || p.status === "publishing")));
   useEffect(() => {
     load();
-    const t = setInterval(load, 20_000);
+    const t = setInterval(load, active ? 4_000 : 20_000);
     return () => clearInterval(t);
-  }, [load]);
+  }, [load, active]);
 
   return (
     <div>

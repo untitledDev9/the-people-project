@@ -18,6 +18,8 @@ export interface SocialPost {
   status: PostStatus;
   caption: string;
   captionSource: "template" | "ai" | "manual";
+  /** Present while a post is uploading or being processed by the platform. */
+  progress: { stage: "uploading" | "processing"; percent: number | null; bytesDone: number | null; bytesTotal: number | null } | null;
   url: string;
   publishedAt: string | null;
   nextAttemptAt: string;

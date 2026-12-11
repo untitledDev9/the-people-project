@@ -226,6 +226,25 @@ export function JobCard({ job, onChanged }: { job: PublishingJob; onChanged: () 
   );
 }
 
+const megabytes = (bytes: number) => (bytes / 1024 / 1024).toFixed(bytes < 10 * 1024 * 1024 ? 1 : 0);
+
+function ProgressBar({ progress }: { progress: NonNullable<SocialPost["progress"]> }) {
+  const uploading = progress.stage === "uploading";
+  const percent = progress.percent ?? 0;
+  return (
+    <div className="mt-2" role="status">
+      <p className="text-xs text-stone">
+        {uploading
+          ? `Uploading ${percent}%${progress.bytesTotal ? ` (${megabytes(progress.bytesDone ?? 0)} of ${megabytes(progress.bytesTotal)} MB)` : ""}`
+          : "Uploaded. Waiting for the platform to finish processing…"}
+      </p>
+      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-sand" aria-hidden="true">
+        <div className={`h-full rounded-full bg-ink transition-all duration-700 ${uploading ? "" : "animate-pulse"}`} style={{ width: uploading ? `${percent}%` : "100%" }} />
+      </div>
+    </div>
+  );
+}
+
 function PostRow({ post, busy, run }: { post: SocialPost; busy: boolean; run: Run }) {
   const label = PLATFORM_LABELS[post.platform];
   const retryable = ["failed", "requires_reconnection", "needs_review"].includes(post.status);
@@ -240,6 +259,7 @@ function PostRow({ post, busy, run }: { post: SocialPost; busy: boolean; run: Ru
         </span>
         <PostStatusPill status={post.status} />
       </div>
+      {post.progress && <ProgressBar progress={post.progress} />}
       {post.error && <p className="mt-1 break-words text-xs text-red-800">{post.error}</p>}
       {post.publishedAt && <p className="mt-1 text-xs text-stone">{formatWhen(post.publishedAt)}</p>}
       {post.url && (
