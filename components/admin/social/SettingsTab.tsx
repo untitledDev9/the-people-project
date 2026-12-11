@@ -43,7 +43,7 @@ export function SettingsTab({ onSaved }: { onSaved: () => void }) {
     setBusy(true);
     try {
       // Pausing has its own button at the top of the page, so it is not overwritten here.
-      const { paused: _paused, ...rest } = form!;
+      const { paused: _paused, aiConfigured: _configured, ...rest } = form!;
       setForm(await social.updateSettings(rest));
       toast.success("Settings saved");
       onSaved();
@@ -104,6 +104,28 @@ export function SettingsTab({ onSaved }: { onSaved: () => void }) {
             </label>
           ))}
         </div>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="display text-2xl">AI captions</h2>
+        <p className="text-sm text-stone">
+          The AI is given the person&apos;s name, number and location, plus the text below, and writes a caption for each platform that fits its length.
+          The templates further down are used when the AI is off or fails.
+        </p>
+        {!form.aiConfigured && (
+          <p className="rounded-lg bg-amber-100 px-4 py-3 text-sm text-amber-950">
+            The AI is not connected yet. Add GROQ_API_KEY to the server (Render → Environment) and redeploy.
+          </p>
+        )}
+        <label className="flex items-start gap-3 text-sm">
+          <input type="checkbox" className="mt-0.5 size-5" checked={form.aiEnabled} onChange={(e) => set("aiEnabled", e.target.checked)} />
+          <span>Write captions with AI for new videos</span>
+        </label>
+        <label className="block">
+          <span className="label">What the AI knows about the project</span>
+          <textarea rows={9} className="field !text-sm" value={form.aiBrief} onChange={(e) => set("aiBrief", e.target.value)} />
+          <span className="mt-1 block text-xs text-stone">Describe the project and the tone you want. You can add rules, such as words to avoid or hashtags to always keep.</span>
+        </label>
       </section>
 
       <section className="space-y-6">

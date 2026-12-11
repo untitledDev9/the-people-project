@@ -22,6 +22,11 @@ export const addJobs = (participantIds: string[]) =>
 export const updateJob = (id: string, body: { captions?: Partial<Record<Platform, string>>; platforms?: Platform[] }) =>
   api.patch(`${base}/jobs/${id}`, body).then((r) => r.data);
 export const jobAction = (id: string, body: JobAction) => api.post(`${base}/jobs/${id}/action`, body).then((r) => r.data);
+export const draftCaptions = (id: string, platforms: Platform[]) =>
+  api
+    .post<{ captions: Partial<Record<Platform, string>>; problems: Record<string, string> }>(`${base}/jobs/${id}/ai-captions`, { platforms })
+    .then((r) => r.data);
+export const rewriteWaiting = () => api.post<{ total: number }>(`${base}/ai/rewrite-waiting`).then((r) => r.data);
 export const retryPost = (id: string) => api.post(`${base}/posts/${id}/retry`).then((r) => r.data);
 export const resolvePost = (id: string, url: string) => api.post(`${base}/posts/${id}/resolve`, { url }).then((r) => r.data);
 export const getSettings = () => api.get<SocialSettings>(`${base}/settings`).then((r) => r.data);

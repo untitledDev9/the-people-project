@@ -17,6 +17,7 @@ export interface SocialPost {
   platform: Platform;
   status: PostStatus;
   caption: string;
+  captionSource: "template" | "ai" | "manual";
   url: string;
   publishedAt: string | null;
   nextAttemptAt: string;
@@ -71,6 +72,7 @@ export interface SocialOverview {
   paused: boolean;
   intervalMinutes: number;
   workerEnabled: boolean;
+  ai: { configured: boolean; enabled: boolean; bulk: { running: boolean; done: number; total: number; error: string } };
   next: PublishingJob | null;
 }
 
@@ -79,6 +81,10 @@ export interface SocialSettings {
   paused: boolean;
   autoEnqueue: boolean;
   holdMinutes: number;
+  aiEnabled: boolean;
+  aiBrief: string;
+  /** Read only: whether the server has a Groq key. */
+  aiConfigured: boolean;
   defaultPlatforms: Platform[];
   captionTemplates: Record<Platform, string>;
 }

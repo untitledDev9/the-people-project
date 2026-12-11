@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { AiBar } from "@/components/admin/social/AiBar";
 import { JobCard } from "@/components/admin/social/JobCard";
 import { LoadError, Pager } from "@/components/admin/social/shared";
 import { UnqueuedPicker } from "@/components/admin/social/UnqueuedPicker";
@@ -34,6 +35,7 @@ export function JobList({ view }: { view: "queue" | "history" }) {
   return (
     <div>
       {view === "queue" && <UnqueuedPicker onAdded={load} />}
+      {view === "queue" && <AiBar onDone={load} />}
       {error && <LoadError message={error} onRetry={load} />}
       {!data ? (
         !error && (

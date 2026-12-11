@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarClock, ExternalLink, ListPlus, Pause, Pencil, Play, RefreshCw, Send, X } from "lucide-react";
+import { CalendarClock, ExternalLink, ListPlus, Pause, Pencil, Play, RefreshCw, Send, Sparkles, X } from "lucide-react";
 import { CaptionHint, PLATFORM_LABELS, PostStatusPill, formatWhen } from "@/components/admin/social/shared";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
@@ -24,6 +24,7 @@ export function JobCard({ job, onChanged }: { job: PublishingJob; onChanged: () 
   const [when, setWhen] = useState("");
   const [captions, setCaptions] = useState<Partial<Record<Platform, string>>>({});
   const [selected, setSelected] = useState<Platform[]>([]);
+  const [writing, setWriting] = useState(false);
 
   const active = job.posts.filter((p) => p.status !== "cancelled");
   const open = active.some((p) => p.status !== "published");
@@ -58,6 +59,23 @@ export function JobCard({ job, onChanged }: { job: PublishingJob; onChanged: () 
       job.posts.filter((p) => captions[p.platform] !== p.caption).map((p) => [p.platform, captions[p.platform] ?? ""]),
     );
     run(() => social.updateJob(job.id, { platforms: selected, captions: changed }), "Saved");
+  }
+
+  /** Asks the AI for a suggestion. It only fills the boxes: nothing is saved until Save is pressed. */
+  async function writeWithAi() {
+    setWriting(true);
+    try {
+      const wanted = selected.filter((p) => job.posts.some((post) => post.platform === p));
+      const { captions: suggested, problems } = await social.draftCaptions(job.id, wanted);
+      setCaptions((c) => ({ ...c, ...suggested }));
+      const failed = Object.values(problems);
+      if (Object.keys(suggested).length) toast.success("Suggestions added. Read them, then press Save.");
+      if (failed.length) toast.error(failed.join(" "));
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setWriting(false);
+    }
   }
 
   const timing = job.removed
@@ -153,6 +171,7 @@ export function JobCard({ job, onChanged }: { job: PublishingJob; onChanged: () 
                       onChange={(e) => setSelected((s) => (e.target.checked ? [...s, platform] : s.filter((x) => x !== platform)))}
                     />
                     {PLATFORM_LABELS[platform]}
+                    {post?.captionSource === "ai" && <span className="rounded bg-sand px-1.5 py-0.5 text-xs font-normal text-stone">AI-written</span>}
                   </label>
                   {on && post && (
                     <>
@@ -173,7 +192,10 @@ export function JobCard({ job, onChanged }: { job: PublishingJob; onChanged: () 
             })}
           </div>
           <div className="mt-4 flex flex-wrap gap-3">
-            <button className="btn-solid" disabled={busy} onClick={saveCaptions}>Save</button>
+            <button className="btn-solid" disabled={busy || writing} onClick={saveCaptions}>Save</button>
+            <button className="btn-outline" disabled={busy || writing} onClick={writeWithAi}>
+              <Sparkles className="size-4" /> {writing ? "Writing…" : "Write with AI"}
+            </button>
             <button className="btn-outline" disabled={busy} onClick={() => setPanel("none")}>Cancel</button>
           </div>
         </div>
@@ -212,7 +234,10 @@ function PostRow({ post, busy, run }: { post: SocialPost; busy: boolean; run: Ru
   return (
     <li className="rounded-lg border border-ink/10 bg-white/40 px-3 py-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-medium">{label}</span>
+        <span className="text-sm font-medium">
+          {label}
+          {post.captionSource === "ai" && <span className="ml-2 rounded bg-sand px-1.5 py-0.5 text-xs font-normal text-stone">AI caption</span>}
+        </span>
         <PostStatusPill status={post.status} />
       </div>
       {post.error && <p className="mt-1 break-words text-xs text-red-800">{post.error}</p>}
