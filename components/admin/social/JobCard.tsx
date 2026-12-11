@@ -239,7 +239,7 @@ export function JobCard({ job, onChanged }: { job: PublishingJob; onChanged: () 
                         value={captions[platform] ?? ""}
                         onChange={(e) => setCaptions((c) => ({ ...c, [platform]: e.target.value }))}
                       />
-                      <CaptionHint platform={platform} text={captions[platform] ?? ""} />
+                      <CaptionHint platform={platform} text={captions[platform] ?? ""} name={job.name} />
                     </>
                   )}
                   {on && !post && <p className="mt-2 text-sm text-stone">Save to create the caption from your template.</p>}

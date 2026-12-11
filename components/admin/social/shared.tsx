@@ -51,11 +51,14 @@ export function captionLength(platform: Platform, text: string) {
 
 export const CAPTION_LIMIT: Record<Platform, number> = { instagram: 2200, facebook: 5000, youtube: 5000, x: 280 };
 
-export function CaptionHint({ platform, text }: { platform: Platform; text: string }) {
+export function CaptionHint({ platform, text, name }: { platform: Platform; text: string; name?: string }) {
   const length = captionLength(platform, text);
+  const flat = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
+  const missingName = !!name && !flat(text).includes(flat(name));
   return (
     <p className={`mt-1 text-xs ${length > CAPTION_LIMIT[platform] ? "text-red-700" : "text-stone"}`}>
       {length} / {CAPTION_LIMIT[platform]}
+      {missingName && <span className="text-amber-700"> · does not mention {name}</span>}
       {platform === "youtube" && " · the first line is the title (100 max)"}
       {platform === "x" && /https?:\/\//.test(text) && " · a link makes X charge about 13 times more per post"}
     </p>

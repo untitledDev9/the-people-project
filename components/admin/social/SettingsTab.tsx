@@ -132,7 +132,7 @@ export function SettingsTab({ onSaved }: { onSaved: () => void }) {
         <div>
           <h2 className="display text-2xl">Caption templates</h2>
           <p className="mt-2 text-sm text-stone">
-            Use {"{number}"}, {"{name}"}, {"{location}"} and {"{event}"}. A line is left out when its value is empty. Changes apply to videos queued from now on.
+            Use {"{number}"}, {"{name}"}, {"{location}"} and {"{event}"}. A line is left out when its value is empty. The person&apos;s name is always included: if a template has no {"{name}"}, &quot;Meet &lt;name&gt;&quot; is added for you. Changes apply to videos queued from now on.
           </p>
         </div>
         {PLATFORMS.map((p) => (
