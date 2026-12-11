@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarClock, ExternalLink, ListPlus, Pause, Pencil, Play, RefreshCw, Send, Sparkles, X } from "lucide-react";
+import { AlertTriangle, CalendarClock, CheckCircle2, ChevronDown, ChevronUp, ExternalLink, ListPlus, Pause, Pencil, Play, RefreshCw, Send, Sparkles, X } from "lucide-react";
 import { CaptionHint, PLATFORM_LABELS, PostStatusPill, formatWhen } from "@/components/admin/social/shared";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
@@ -30,6 +30,15 @@ export function JobCard({ job, onChanged }: { job: PublishingJob; onChanged: () 
   const open = active.some((p) => p.status !== "published");
   const thumb = optimize(job.portraitUrl, 160) ?? videoPoster(job.videoUrl, 160);
   const unsent = active.filter((p) => ["pending", "queued", "processing"].includes(p.status));
+
+  // A video is done once nothing is still on its way and it went out somewhere. Problems on other platforms
+  // do not keep it open: it folds away into one line, with a warning.
+  const published = active.filter((p) => p.status === "published");
+  const problems = active.filter((p) => ["failed", "requires_reconnection", "needs_review"].includes(p.status));
+  const done = published.length > 0 && active.every((p) => ["published", "failed", "requires_reconnection", "needs_review"].includes(p.status));
+  const [manual, setManual] = useState<boolean | null>(null); // null = follow "done"; otherwise the admin chose
+  const collapsed = manual ?? done;
+  const names = (posts: SocialPost[]) => posts.map((p) => PLATFORM_LABELS[p.platform]).join(", ");
 
   const run: Run = async (work, done) => {
     setBusy(true);
@@ -92,6 +101,42 @@ export function JobCard({ job, onChanged }: { job: PublishingJob; onChanged: () 
               ? `Expected around ${formatWhen(job.scheduledFor)}`
               : "In the queue";
 
+  if (collapsed) {
+    return (
+      <li className="py-2">
+        <button
+          type="button"
+          className="flex w-full items-center gap-3 rounded-lg px-1 py-2 text-left hover:bg-sand/60"
+          onClick={() => setManual(false)}
+          aria-expanded={false}
+          aria-label={"Show details for #" + pad(job.number) + " " + job.name}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {thumb ? <img src={thumb} alt="" className="size-10 shrink-0 rounded-md bg-sand object-cover" /> : <div className="size-10 shrink-0 rounded-md bg-sand" />}
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-medium">
+              <span className="text-stone">#{pad(job.number)}</span> {job.name}
+            </span>
+            <span className="flex flex-wrap items-center gap-x-4 gap-y-0.5 text-sm">
+              <span className="inline-flex items-center gap-1 text-green-800">
+                <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" /> Published on {names(published)}
+              </span>
+              {problems.length > 0 && (
+                <span
+                  className="inline-flex items-center gap-1 text-amber-800"
+                  title={problems.map((p) => PLATFORM_LABELS[p.platform] + ": " + (p.error || p.status.replace(/_/g, " "))).join(String.fromCharCode(10))}
+                >
+                  <AlertTriangle className="size-4 shrink-0" aria-hidden="true" /> Needs attention: {names(problems)}
+                </span>
+              )}
+            </span>
+          </span>
+          <ChevronDown className="size-5 shrink-0 text-stone" aria-hidden="true" />
+        </button>
+      </li>
+    );
+  }
+
   return (
     <li className="py-5">
       <div className="flex gap-4">
@@ -105,6 +150,17 @@ export function JobCard({ job, onChanged }: { job: PublishingJob; onChanged: () 
           <p className="text-sm">{open ? timing : "Done"}</p>
           {job.note && <p className="mt-1 text-sm text-amber-900">{job.note}</p>}
         </div>
+        {done && (
+          <button
+            type="button"
+            className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg hover:bg-sand"
+            onClick={() => setManual(true)}
+            aria-expanded={true}
+            aria-label="Hide details"
+          >
+            <ChevronUp className="size-5 text-stone" aria-hidden="true" />
+          </button>
+        )}
       </div>
 
       <ul className="mt-3 grid items-start gap-2 sm:grid-cols-2">
