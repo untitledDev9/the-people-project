@@ -8,13 +8,13 @@ export const PLATFORM_LABELS: Record<Platform, string> = {
 };
 
 const STATUS: Record<PostStatus, { label: string; tone: string }> = {
-  pending: { label: "Pending", tone: "border border-ink/25 text-stone" },
+  pending: { label: "Waiting", tone: "border border-ink/25 text-stone" },
   queued: { label: "Queued", tone: "bg-sand text-ink" },
   processing: { label: "Processing", tone: "bg-sand text-ink" },
   publishing: { label: "Publishing", tone: "bg-sand text-ink" },
   published: { label: "Published", tone: "bg-green-800 text-white" },
   failed: { label: "Failed", tone: "bg-red-700 text-white" },
-  requires_reconnection: { label: "Requires reconnection", tone: "bg-amber-200 text-amber-950" },
+  requires_reconnection: { label: "Not connected", tone: "bg-amber-200 text-amber-950" },
   needs_review: { label: "Needs review", tone: "bg-amber-200 text-amber-950" },
   cancelled: { label: "Not selected", tone: "border border-ink/15 text-stone/70" },
 };

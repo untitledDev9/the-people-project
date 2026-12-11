@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, CalendarClock, CheckCircle2, ChevronDown, ChevronUp, ExternalLink, ListPlus, Pause, Pencil, Play, RefreshCw, Send, Sparkles, X } from "lucide-react";
+import { AlertTriangle, CalendarClock, CheckCircle2, ChevronDown, ChevronUp, Clock, ExternalLink, ListPlus, MoreHorizontal, Pause, Pencil, Play, RefreshCw, Send, Sparkles, X } from "lucide-react";
 import { CaptionHint, PLATFORM_LABELS, PostStatusPill, formatWhen } from "@/components/admin/social/shared";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
@@ -25,20 +25,24 @@ export function JobCard({ job, onChanged }: { job: PublishingJob; onChanged: () 
   const [captions, setCaptions] = useState<Partial<Record<Platform, string>>>({});
   const [selected, setSelected] = useState<Platform[]>([]);
   const [writing, setWriting] = useState(false);
+  const [more, setMore] = useState(false);
 
   const active = job.posts.filter((p) => p.status !== "cancelled");
   const open = active.some((p) => p.status !== "published");
   const thumb = optimize(job.portraitUrl, 160) ?? videoPoster(job.videoUrl, 160);
   const unsent = active.filter((p) => ["pending", "queued", "processing"].includes(p.status));
 
-  // A video is done once nothing is still on its way and it went out somewhere. Problems on other platforms
-  // do not keep it open: it folds away into one line, with a warning.
+  // A video folds into one line as soon as it has gone out somewhere and nothing is being sent right now.
+  // Platforms that are still waiting, or that had a problem, are shown on that line instead of keeping the card open.
   const published = active.filter((p) => p.status === "published");
   const problems = active.filter((p) => ["failed", "requires_reconnection", "needs_review"].includes(p.status));
-  const done = published.length > 0 && active.every((p) => ["published", "failed", "requires_reconnection", "needs_review"].includes(p.status));
+  const waiting = active.filter((p) => ["pending", "queued"].includes(p.status));
+  const sending = active.some((p) => ["processing", "publishing"].includes(p.status));
+  const done = published.length > 0 && !sending;
   const [manual, setManual] = useState<boolean | null>(null); // null = follow "done"; otherwise the admin chose
   const collapsed = manual ?? done;
   const names = (posts: SocialPost[]) => posts.map((p) => PLATFORM_LABELS[p.platform]).join(", ");
+  const lastPublished = published.map((p) => p.publishedAt).filter(Boolean).sort().pop();
 
   const run: Run = async (work, done) => {
     setBusy(true);
@@ -87,19 +91,24 @@ export function JobCard({ job, onChanged }: { job: PublishingJob; onChanged: () 
     }
   }
 
+  // One plain sentence about when this video goes live.
   const timing = job.removed
     ? "Removed from the queue"
     : job.paused
       ? "Paused"
-      : job.releasedAt
-        ? `Released ${formatWhen(job.releasedAt)}`
-        : job.note
-          ? "Waiting"
-          : job.mode === "scheduled"
-            ? `Scheduled for ${formatWhen(job.scheduledFor)}`
-            : job.scheduledFor
-              ? `Expected around ${formatWhen(job.scheduledFor)}`
-              : "In the queue";
+      : sending
+        ? "Publishing now…"
+        : published.length > 0
+          ? "Published " + formatWhen(lastPublished)
+          : job.releasedAt
+            ? "Sending…"
+            : job.note
+              ? "Waiting"
+              : job.mode === "scheduled"
+                ? "Goes live " + formatWhen(job.scheduledFor)
+                : job.scheduledFor
+                  ? "Goes live about " + formatWhen(job.scheduledFor)
+                  : "Waiting in the queue";
 
   if (collapsed) {
     return (
@@ -120,7 +129,9 @@ export function JobCard({ job, onChanged }: { job: PublishingJob; onChanged: () 
             <span className="flex flex-wrap items-center gap-x-4 gap-y-0.5 text-sm">
               <span className="inline-flex items-center gap-1 text-green-800">
                 <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" /> Published on {names(published)}
+                {lastPublished && <span className="text-stone">· {formatWhen(lastPublished)}</span>}
               </span>
+              {waiting.length > 0 && <span className="text-stone">Still to come: {names(waiting)}</span>}
               {problems.length > 0 && (
                 <span
                   className="inline-flex items-center gap-1 text-amber-800"
@@ -146,8 +157,9 @@ export function JobCard({ job, onChanged }: { job: PublishingJob; onChanged: () 
           <p className="truncate font-medium">
             <span className="text-stone">#{pad(job.number)}</span> {job.name}
           </p>
-          <p className="text-sm text-stone">Uploaded {formatWhen(job.uploadedAt)}</p>
-          <p className="text-sm">{open ? timing : "Done"}</p>
+          <p className="mt-0.5 inline-flex items-center gap-1.5 text-sm font-medium">
+            <Clock className="size-4 shrink-0 text-stone" aria-hidden="true" /> {timing}
+          </p>
           {job.note && <p className="mt-1 text-sm text-amber-900">{job.note}</p>}
         </div>
         {done && (
@@ -163,34 +175,43 @@ export function JobCard({ job, onChanged }: { job: PublishingJob; onChanged: () 
         )}
       </div>
 
-      <ul className="mt-3 grid items-start gap-2 sm:grid-cols-2">
-        {active.map((post) => (
-          <PostRow key={post.id} post={post} busy={busy} run={run} />
-        ))}
-      </ul>
+      {active.every((p) => ["pending", "queued"].includes(p.status) && !p.error && !p.progress) ? (
+        <p className="mt-2 text-sm text-stone">Posts to {names(active)}</p>
+      ) : (
+        <ul className="mt-3 divide-y divide-ink/10 rounded-lg border border-ink/10 bg-white/40">
+          {active.map((post) => (
+            <PostRow key={post.id} post={post} busy={busy} run={run} />
+          ))}
+        </ul>
+      )}
 
       <div className="mt-3 flex flex-wrap gap-1">
-        {!job.removed && unsent.length > 0 && (
-          <>
-            <button className={link} disabled={busy} onClick={() => setConfirm("publish")}><Send className="size-4" /> Publish now</button>
-            <button className={link} disabled={busy} onClick={() => setPanel(panel === "schedule" ? "none" : "schedule")}><CalendarClock className="size-4" /> Schedule</button>
-            {(job.releasedAt || job.mode !== "queue") && (
-              <button className={link} disabled={busy} onClick={() => run(() => social.jobAction(job.id, { action: "queue" }), "Added to the queue")}><ListPlus className="size-4" /> Add to queue</button>
-            )}
-            <button className={link} disabled={busy} onClick={() => run(() => social.jobAction(job.id, { action: job.paused ? "resume" : "pause" }), job.paused ? "Resumed" : "Paused")}>
-              {job.paused ? <><Play className="size-4" /> Resume</> : <><Pause className="size-4" /> Pause</>}
-            </button>
-          </>
-        )}
         {job.removed ? (
           <button className={link} disabled={busy} onClick={() => run(() => social.jobAction(job.id, { action: "queue" }), "Added to the queue")}><ListPlus className="size-4" /> Add to queue</button>
         ) : (
           <>
-            <button className={link} disabled={busy} onClick={openCaptions} aria-expanded={panel === "captions"}><Pencil className="size-4" /> Captions &amp; platforms</button>
-            {open && <button className={`${link} text-red-700`} disabled={busy} onClick={() => setConfirm("remove")}><X className="size-4" /> Remove</button>}
+            {unsent.length > 0 && <button className={link} disabled={busy} onClick={() => setConfirm("publish")}><Send className="size-4" /> Publish now</button>}
+            {unsent.length > 0 && <button className={link} disabled={busy} onClick={() => setPanel(panel === "schedule" ? "none" : "schedule")}><CalendarClock className="size-4" /> Schedule</button>}
+            <button className={link} disabled={busy} onClick={openCaptions} aria-expanded={panel === "captions"}><Pencil className="size-4" /> Captions</button>
+            {(unsent.length > 0 || open) && (
+              <button className={link} onClick={() => setMore((m) => !m)} aria-expanded={more}><MoreHorizontal className="size-4" /> More</button>
+            )}
           </>
         )}
       </div>
+      {more && !job.removed && (
+        <div className="mt-1 flex flex-wrap gap-1 border-t border-ink/10 pt-2">
+          {unsent.length > 0 && (
+            <button className={link} disabled={busy} onClick={() => run(() => social.jobAction(job.id, { action: job.paused ? "resume" : "pause" }), job.paused ? "Resumed" : "Paused")}>
+              {job.paused ? <><Play className="size-4" /> Resume</> : <><Pause className="size-4" /> Pause</>}
+            </button>
+          )}
+          {unsent.length > 0 && (job.releasedAt || job.mode !== "queue") && (
+            <button className={link} disabled={busy} onClick={() => run(() => social.jobAction(job.id, { action: "queue" }), "Added to the queue")}><ListPlus className="size-4" /> Back to the queue</button>
+          )}
+          {open && <button className={link + " text-red-700"} disabled={busy} onClick={() => setConfirm("remove")}><X className="size-4" /> Remove</button>}
+        </div>
+      )}
 
       {panel === "schedule" && (
         <form
@@ -308,18 +329,17 @@ function PostRow({ post, busy, run }: { post: SocialPost; busy: boolean; run: Ru
   const [again, setAgain] = useState(false);
 
   return (
-    <li className="rounded-lg border border-ink/10 bg-white/40 px-3 py-2">
+    <li className="px-3 py-2">
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm font-medium">
           {label}
           {post.captionSource === "ai" && <span className="ml-2 rounded bg-sand px-1.5 py-0.5 text-xs font-normal text-stone">AI caption</span>}
         </span>
-        <PostStatusPill status={post.status} />
+        <span className="flex items-center gap-2">{post.publishedAt && <span className="text-xs text-stone">{formatWhen(post.publishedAt)}</span>}<PostStatusPill status={post.status} /></span>
       </div>
       {post.progress && <ProgressBar progress={post.progress} />}
       {post.error && <p className="mt-1 break-words text-xs text-red-800">{post.error}</p>}
-      {post.publishedAt && <p className="mt-1 text-xs text-stone">{formatWhen(post.publishedAt)}</p>}
-      {post.url && (
+            {post.url && (
         <a href={post.url} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs underline underline-offset-4">
           View post <ExternalLink className="size-3" />
         </a>
