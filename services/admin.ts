@@ -24,11 +24,11 @@ export const createParticipant = (body: ParticipantPayload) =>
 export const updateParticipant = (id: string, body: ParticipantPayload) =>
   api.put<AdminParticipant>(`/admin/participants/${id}`, body).then((r) => r.data);
 export const getSlots = () => api.get<SlotInfo>("/admin/slots").then((r) => r.data);
-export const signUpload = (kind: "image" | "video", size: number) =>
+export const signUpload = (kind: "image" | "video", size: number, purpose?: "participant") =>
   api
     .post<{ uploadUrl: string; apiKey: string; params: Record<string, string | number>; signature: string }>(
       "/admin/uploads/sign",
-      { kind, size }, // the size decides whether a video is compressed on the way in
+      { kind, size, purpose }, // participant videos keep their original; the size matters for the others
     )
     .then((r) => r.data);
 export const discardUpload = (kind: "image" | "video", publicId: string) =>

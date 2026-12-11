@@ -1,0 +1,33 @@
+import { api } from "@/lib/api";
+import type { Paginated } from "@/types";
+import type {
+  JobAction,
+  Platform,
+  PublishingJob,
+  SocialAccount,
+  SocialOverview,
+  SocialSettings,
+  UnqueuedVideo,
+} from "@/types/social";
+
+const base = "/admin/social";
+
+export const getOverview = () => api.get<SocialOverview>(`${base}/overview`).then((r) => r.data);
+export const listJobs = (view: "queue" | "history", page: number) =>
+  api.get<Paginated<PublishingJob>>(`${base}/jobs`, { params: { view, page, limit: 10 } }).then((r) => r.data);
+export const listUnqueued = (page: number) =>
+  api.get<Paginated<UnqueuedVideo>>(`${base}/unqueued`, { params: { page, limit: 20 } }).then((r) => r.data);
+export const addJobs = (participantIds: string[]) =>
+  api.post(`${base}/jobs`, { participantIds, mode: "queue" }).then((r) => r.data);
+export const updateJob = (id: string, body: { captions?: Partial<Record<Platform, string>>; platforms?: Platform[] }) =>
+  api.patch(`${base}/jobs/${id}`, body).then((r) => r.data);
+export const jobAction = (id: string, body: JobAction) => api.post(`${base}/jobs/${id}/action`, body).then((r) => r.data);
+export const retryPost = (id: string) => api.post(`${base}/posts/${id}/retry`).then((r) => r.data);
+export const resolvePost = (id: string, url: string) => api.post(`${base}/posts/${id}/resolve`, { url }).then((r) => r.data);
+export const getSettings = () => api.get<SocialSettings>(`${base}/settings`).then((r) => r.data);
+export const updateSettings = (body: Partial<SocialSettings>) =>
+  api.put<SocialSettings>(`${base}/settings`, body).then((r) => r.data);
+export const listAccounts = () => api.get<{ items: SocialAccount[] }>(`${base}/accounts`).then((r) => r.data.items);
+export const startConnect = (platform: Platform) =>
+  api.post<{ url: string }>(`${base}/connect/${platform}/start`).then((r) => r.data.url);
+export const disconnectAccount = (platform: Platform) => api.delete(`${base}/accounts/${platform}`).then((r) => r.data);

@@ -1,0 +1,246 @@
+"use client";
+
+import { useState } from "react";
+import { CalendarClock, ExternalLink, ListPlus, Pause, Pencil, Play, RefreshCw, Send, X } from "lucide-react";
+import { CaptionHint, PLATFORM_LABELS, PostStatusPill, formatWhen } from "@/components/admin/social/shared";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { useToast } from "@/components/ui/Toast";
+import { getErrorMessage } from "@/lib/api";
+import { pad } from "@/lib/format";
+import { optimize, videoPoster } from "@/lib/media";
+import * as social from "@/services/social";
+import { PLATFORMS, type Platform, type PublishingJob, type SocialPost } from "@/types/social";
+
+type Panel = "none" | "captions" | "schedule";
+type Run = (work: () => Promise<unknown>, done: string) => void;
+
+const link = "inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2.5 text-sm hover:bg-sand disabled:opacity-50";
+
+export function JobCard({ job, onChanged }: { job: PublishingJob; onChanged: () => void }) {
+  const toast = useToast();
+  const [panel, setPanel] = useState<Panel>("none");
+  const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState<"publish" | "remove" | null>(null);
+  const [when, setWhen] = useState("");
+  const [captions, setCaptions] = useState<Partial<Record<Platform, string>>>({});
+  const [selected, setSelected] = useState<Platform[]>([]);
+
+  const active = job.posts.filter((p) => p.status !== "cancelled");
+  const open = active.some((p) => p.status !== "published");
+  const thumb = optimize(job.portraitUrl, 160) ?? videoPoster(job.videoUrl, 160);
+  const unsent = active.filter((p) => ["pending", "queued", "processing"].includes(p.status));
+
+  const run: Run = async (work, done) => {
+    setBusy(true);
+    try {
+      await work();
+      toast.success(done);
+      setPanel("none");
+      setConfirm(null);
+      onChanged();
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  function openCaptions() {
+    if (panel === "captions") return setPanel("none");
+    setCaptions(Object.fromEntries(job.posts.map((p) => [p.platform, p.caption])));
+    setSelected(active.map((p) => p.platform));
+    setPanel("captions");
+  }
+
+  function saveCaptions() {
+    // Only send what was really changed, so untouched captions keep following the profile.
+    const changed = Object.fromEntries(
+      job.posts.filter((p) => captions[p.platform] !== p.caption).map((p) => [p.platform, captions[p.platform] ?? ""]),
+    );
+    run(() => social.updateJob(job.id, { platforms: selected, captions: changed }), "Saved");
+  }
+
+  const timing = job.removed
+    ? "Removed from the queue"
+    : job.paused
+      ? "Paused"
+      : job.releasedAt
+        ? `Released ${formatWhen(job.releasedAt)}`
+        : job.note
+          ? "Waiting"
+          : job.mode === "scheduled"
+            ? `Scheduled for ${formatWhen(job.scheduledFor)}`
+            : job.scheduledFor
+              ? `Expected around ${formatWhen(job.scheduledFor)}`
+              : "In the queue";
+
+  return (
+    <li className="py-5">
+      <div className="flex gap-4">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {thumb ? <img src={thumb} alt="" className="size-16 shrink-0 rounded-md bg-sand object-cover" /> : <div className="size-16 shrink-0 rounded-md bg-sand" />}
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-medium">
+            <span className="text-stone">#{pad(job.number)}</span> {job.name}
+          </p>
+          <p className="text-sm text-stone">Uploaded {formatWhen(job.uploadedAt)}</p>
+          <p className="text-sm">{open ? timing : "Done"}</p>
+          {job.note && <p className="mt-1 text-sm text-amber-900">{job.note}</p>}
+        </div>
+      </div>
+
+      <ul className="mt-3 grid items-start gap-2 sm:grid-cols-2">
+        {active.map((post) => (
+          <PostRow key={post.id} post={post} busy={busy} run={run} />
+        ))}
+      </ul>
+
+      <div className="mt-3 flex flex-wrap gap-1">
+        {!job.removed && unsent.length > 0 && (
+          <>
+            <button className={link} disabled={busy} onClick={() => setConfirm("publish")}><Send className="size-4" /> Publish now</button>
+            <button className={link} disabled={busy} onClick={() => setPanel(panel === "schedule" ? "none" : "schedule")}><CalendarClock className="size-4" /> Schedule</button>
+            {(job.releasedAt || job.mode !== "queue") && (
+              <button className={link} disabled={busy} onClick={() => run(() => social.jobAction(job.id, { action: "queue" }), "Added to the queue")}><ListPlus className="size-4" /> Add to queue</button>
+            )}
+            <button className={link} disabled={busy} onClick={() => run(() => social.jobAction(job.id, { action: job.paused ? "resume" : "pause" }), job.paused ? "Resumed" : "Paused")}>
+              {job.paused ? <><Play className="size-4" /> Resume</> : <><Pause className="size-4" /> Pause</>}
+            </button>
+          </>
+        )}
+        {job.removed ? (
+          <button className={link} disabled={busy} onClick={() => run(() => social.jobAction(job.id, { action: "queue" }), "Added to the queue")}><ListPlus className="size-4" /> Add to queue</button>
+        ) : (
+          <>
+            <button className={link} disabled={busy} onClick={openCaptions} aria-expanded={panel === "captions"}><Pencil className="size-4" /> Captions &amp; platforms</button>
+            {open && <button className={`${link} text-red-700`} disabled={busy} onClick={() => setConfirm("remove")}><X className="size-4" /> Remove</button>}
+          </>
+        )}
+      </div>
+
+      {panel === "schedule" && (
+        <form
+          className="mt-3 flex flex-wrap items-end gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!when) return toast.error("Choose a date and time.");
+            run(() => social.jobAction(job.id, { action: "schedule", scheduledFor: new Date(when).toISOString() }), "Scheduled");
+          }}
+        >
+          <label className="block">
+            <span className="label">Publish on</span>
+            <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className="field" />
+          </label>
+          <button className="btn-solid" disabled={busy}>Schedule</button>
+        </form>
+      )}
+
+      {panel === "captions" && (
+        <div className="mt-3 rounded-xl border border-ink/10 bg-white/50 p-4">
+          <div className="grid gap-4 md:grid-cols-2">
+            {PLATFORMS.map((platform) => {
+              const post = job.posts.find((p) => p.platform === platform);
+              const locked = post && ["publishing", "published", "needs_review"].includes(post.status);
+              const on = selected.includes(platform);
+              return (
+                <div key={platform}>
+                  <label className="flex items-center gap-2 text-sm font-medium">
+                    <input
+                      type="checkbox"
+                      className="size-5"
+                      checked={on}
+                      disabled={locked}
+                      onChange={(e) => setSelected((s) => (e.target.checked ? [...s, platform] : s.filter((x) => x !== platform)))}
+                    />
+                    {PLATFORM_LABELS[platform]}
+                  </label>
+                  {on && post && (
+                    <>
+                      <textarea
+                        aria-label={`${PLATFORM_LABELS[platform]} caption`}
+                        className="field mt-2 !text-sm"
+                        rows={5}
+                        disabled={locked}
+                        value={captions[platform] ?? ""}
+                        onChange={(e) => setCaptions((c) => ({ ...c, [platform]: e.target.value }))}
+                      />
+                      <CaptionHint platform={platform} text={captions[platform] ?? ""} />
+                    </>
+                  )}
+                  {on && !post && <p className="mt-2 text-sm text-stone">Save to create the caption from your template.</p>}
+                </div>
+              );
+            })}
+          </div>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <button className="btn-solid" disabled={busy} onClick={saveCaptions}>Save</button>
+            <button className="btn-outline" disabled={busy} onClick={() => setPanel("none")}>Cancel</button>
+          </div>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={confirm === "publish"}
+        title="Publish this video now?"
+        confirmLabel="Publish now"
+        busy={busy}
+        onConfirm={() => run(() => social.jobAction(job.id, { action: "publish_now" }), "Publishing has started")}
+        onCancel={() => setConfirm(null)}
+      >
+        <strong>#{pad(job.number)} {job.name}</strong> will be posted publicly to {unsent.map((p) => PLATFORM_LABELS[p.platform]).join(", ")}.
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={confirm === "remove"}
+        title="Remove from the queue?"
+        confirmLabel="Remove"
+        destructive
+        busy={busy}
+        onConfirm={() => run(() => social.jobAction(job.id, { action: "remove" }), "Removed")}
+        onCancel={() => setConfirm(null)}
+      >
+        Anything not yet posted is cancelled. Posts already published stay on each platform.
+      </ConfirmDialog>
+    </li>
+  );
+}
+
+function PostRow({ post, busy, run }: { post: SocialPost; busy: boolean; run: Run }) {
+  const label = PLATFORM_LABELS[post.platform];
+  const retryable = ["failed", "requires_reconnection", "needs_review"].includes(post.status);
+  const [url, setUrl] = useState("");
+
+  return (
+    <li className="rounded-lg border border-ink/10 bg-white/40 px-3 py-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-sm font-medium">{label}</span>
+        <PostStatusPill status={post.status} />
+      </div>
+      {post.error && <p className="mt-1 break-words text-xs text-red-800">{post.error}</p>}
+      {post.publishedAt && <p className="mt-1 text-xs text-stone">{formatWhen(post.publishedAt)}</p>}
+      {post.url && (
+        <a href={post.url} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs underline underline-offset-4">
+          View post <ExternalLink className="size-3" />
+        </a>
+      )}
+      {retryable && (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <button className="inline-flex min-h-9 items-center gap-1.5 text-sm font-medium underline underline-offset-4" disabled={busy} onClick={() => run(() => social.retryPost(post.id), `Retrying ${label}`)}>
+            <RefreshCw className="size-3.5" /> {post.status === "needs_review" ? "It is not there: retry" : "Retry"}
+          </button>
+          {post.status === "needs_review" && (
+            <form
+              className="flex w-full flex-wrap gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                run(() => social.resolvePost(post.id, url.trim()), `Marked as published on ${label}`);
+              }}
+            >
+              <input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Link to the post (optional)" aria-label={`Link to the ${label} post`} className="field min-w-0 flex-1 !py-1.5 !text-sm" />
+              <button className="text-sm font-medium underline underline-offset-4" disabled={busy}>It was posted</button>
+            </form>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}

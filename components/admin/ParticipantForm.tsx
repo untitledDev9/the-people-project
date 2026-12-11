@@ -45,7 +45,7 @@ export function ParticipantForm({ initial }: { initial?: AdminParticipant }) {
   const [savedCount, setSavedCount] = useState(0);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
-  const video = useMediaUpload("video");
+  const video = useMediaUpload("video", "participant");
   const photo = useMediaUpload("image");
   const uploading = video.uploading || photo.uploading;
 

@@ -37,7 +37,12 @@ export interface UploadHandle {
  * big videos never pass through Vercel or the API server. Large files are sent in chunks, and each
  * chunk is retried, which survives the flaky connections you get on mobile data.
  */
-export function uploadDirect(file: File, kind: MediaKind, onProgress: (percent: number) => void): UploadHandle {
+export function uploadDirect(
+  file: File,
+  kind: MediaKind,
+  onProgress: (percent: number) => void,
+  purpose?: "participant",
+): UploadHandle {
   let cancelled = false;
   let current: XMLHttpRequest | null = null;
 
@@ -76,7 +81,7 @@ export function uploadDirect(file: File, kind: MediaKind, onProgress: (percent: 
   }
 
   async function run(): Promise<UploadAsset> {
-    const sign = await admin.signUpload(kind, file.size);
+    const sign = await admin.signUpload(kind, file.size, purpose);
     let result: any;
 
     if (file.size <= CHUNK_FROM) {

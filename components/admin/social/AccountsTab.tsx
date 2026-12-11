@@ -1,0 +1,94 @@
+"use client";
+
+import { useState } from "react";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { useToast } from "@/components/ui/Toast";
+import { getErrorMessage } from "@/lib/api";
+import * as social from "@/services/social";
+import type { SocialAccount } from "@/types/social";
+
+const STATUS_TEXT: Record<SocialAccount["status"], string> = {
+  connected: "Connected",
+  expired: "Sign-in expired: reconnect",
+  invalid: "Sign-in no longer valid: reconnect",
+  disconnected: "Not connected",
+};
+
+export function AccountsTab({ accounts, onChanged }: { accounts: SocialAccount[]; onChanged: () => void }) {
+  const toast = useToast();
+  const [target, setTarget] = useState<SocialAccount | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [connecting, setConnecting] = useState<string | null>(null);
+
+  async function connect(a: SocialAccount) {
+    setConnecting(a.platform);
+    try {
+      window.location.assign(await social.startConnect(a.platform)); // on to the platform's own sign-in page
+    } catch (e) {
+      toast.error(getErrorMessage(e));
+      setConnecting(null);
+    }
+  }
+
+  async function disconnect() {
+    if (!target) return;
+    setBusy(true);
+    try {
+      await social.disconnectAccount(target.platform);
+      toast.success(`${target.label} disconnected`);
+      setTarget(null);
+      onChanged();
+    } catch (e) {
+      toast.error(getErrorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <ul className="divide-y divide-ink/10 border-y border-ink/10">
+        {accounts.map((a) => (
+          <li key={a.platform} className="flex flex-wrap items-center gap-4 py-5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {a.avatarUrl ? <img src={a.avatarUrl} alt="" referrerPolicy="no-referrer" className="size-12 rounded-full object-cover" /> : (
+              <div className="flex size-12 items-center justify-center rounded-full bg-sand text-sm font-medium">{a.label[0]}</div>
+            )}
+            <div className="min-w-0 flex-1 basis-48">
+              <p className="font-medium">{a.label}</p>
+              {a.displayName && <p className="truncate text-sm">{a.displayName}{a.username ? ` (@${a.username})` : ""}</p>}
+              <p className={`text-sm ${a.status === "expired" || a.status === "invalid" ? "text-red-700" : "text-stone"}`}>{STATUS_TEXT[a.status]}</p>
+              {a.error && <p className="text-xs text-red-800">{a.error}</p>}
+              {a.status !== "connected" && !a.available && <p className="mt-1 text-xs text-stone">Connecting is not built yet.</p>}
+              {a.status !== "connected" && a.missingConfig.length > 0 && (
+                <p className="mt-1 break-words text-xs text-amber-900">Needs configuration on the server: {a.missingConfig.join(", ")}</p>
+              )}
+            </div>
+            {a.status === "disconnected" ? (
+              <button
+                className="btn-outline"
+                disabled={!a.available || a.missingConfig.length > 0 || connecting !== null}
+                title={a.available ? undefined : "Available once this integration is built"}
+                onClick={() => connect(a)}
+              >
+                {connecting === a.platform ? "Opening…" : "Connect"}
+              </button>
+            ) : (
+              <div className="flex gap-2">
+                {a.status !== "connected" && (
+                  <button className="btn-solid" disabled={connecting !== null} onClick={() => connect(a)}>
+                    {connecting === a.platform ? "Opening…" : "Reconnect"}
+                  </button>
+                )}
+                <button className="btn-outline" onClick={() => setTarget(a)}>Disconnect</button>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      <ConfirmDialog open={Boolean(target)} title={`Disconnect ${target?.label}?`} confirmLabel="Disconnect" destructive busy={busy} onConfirm={disconnect} onCancel={() => setTarget(null)}>
+        Videos for this platform will wait until it is connected again. Posts already published stay up.
+      </ConfirmDialog>
+    </>
+  );
+}

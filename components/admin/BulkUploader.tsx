@@ -153,7 +153,7 @@ export function BulkUploader() {
   const startUpload = useCallback(
     (item: Item) => {
       if (handles.current.has(item.id)) return; // guards against a double start in dev strict mode
-      const h = uploadDirect(item.file, "video", (progress) => patch(item.id, { progress }));
+      const h = uploadDirect(item.file, "video", (progress) => patch(item.id, { progress }), "participant");
       handles.current.set(item.id, h);
       patch(item.id, { status: "uploading", progress: 0, error: null });
       h.promise

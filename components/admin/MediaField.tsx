@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Camera, Check, ImagePlus, RefreshCw, Trash2, Video, X } from "lucide-react";
 import { VideoPreview } from "@/components/admin/VideoPreview";
+import { VideoSources } from "@/components/VideoSources";
 import { checkFile, uploadDirect, type MediaKind, type UploadHandle } from "@/lib/upload";
 import { formatRecorded } from "@/lib/videoThumb";
 import { useFileDrop } from "@/lib/useFileDrop";
@@ -15,7 +16,7 @@ type Status = "idle" | "uploading" | "done" | "error";
  * Picks a file and uploads it to Cloudinary right away, in the background, so by the time the rest
  * of the form is filled in the video is usually already there.
  */
-export function useMediaUpload(kind: MediaKind) {
+export function useMediaUpload(kind: MediaKind, purpose?: "participant") {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
@@ -35,7 +36,7 @@ export function useMediaUpload(kind: MediaKind) {
 
   const start = useCallback(
     (f: File) => {
-      const h = uploadDirect(f, kind, setProgress);
+      const h = uploadDirect(f, kind, setProgress, purpose);
       handle.current = h;
       setStatus("uploading");
       setProgress(0);
@@ -53,7 +54,7 @@ export function useMediaUpload(kind: MediaKind) {
           setError(err?.message ?? "Upload failed. Please try again.");
         });
     },
-    [kind, discard],
+    [kind, purpose, discard],
   );
 
   const reset = useCallback(
@@ -235,7 +236,9 @@ export function MediaField({
         ) : showExisting ? (
           <div>
             {isVideo ? (
-              <video src={existingUrl!} controls playsInline preload="metadata" className="mb-3 aspect-video w-full rounded-lg bg-ink" />
+              <video key={existingUrl} controls playsInline preload="metadata" className="mb-3 aspect-video w-full rounded-lg bg-ink">
+                <VideoSources url={existingUrl} />
+              </video>
             ) : (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={existingUrl!} alt="Current photo" className="mb-3 aspect-[4/5] w-40 rounded-lg object-cover" />
