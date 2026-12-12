@@ -1,4 +1,4 @@
-export const PLATFORMS = ["instagram", "facebook", "youtube"] as const;
+export const PLATFORMS = ["instagram", "facebook", "youtube", "threads"] as const;
 export type Platform = (typeof PLATFORMS)[number];
 
 export type PostStatus =
@@ -73,6 +73,13 @@ export interface SocialOverview {
   failed: number;
   accounts: SocialAccount[];
   paused: boolean;
+  inStep: {
+    enabled: boolean;
+    maxBehind: number;
+    /** True while new videos are waiting for a platform to catch up. */
+    holding: boolean;
+    behind: { platform: Platform; count: number; numbers: number[]; holdsQueue: boolean }[];
+  };
   intervalMinutes: number;
   workerEnabled: boolean;
   ai: { configured: boolean; enabled: boolean; bulk: { running: boolean; done: number; total: number; error: string } };
@@ -84,6 +91,9 @@ export interface SocialSettings {
   paused: boolean;
   autoEnqueue: boolean;
   holdMinutes: number;
+  keepInStep: boolean;
+  maxBehind: number;
+  stepIgnore: Platform[];
   aiEnabled: boolean;
   aiBrief: string;
   /** Read only: whether the server has a Groq key. */

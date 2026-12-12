@@ -6,10 +6,11 @@ import { AccountsTab } from "@/components/admin/social/AccountsTab";
 import { JobList } from "@/components/admin/social/JobList";
 import { OverviewTab } from "@/components/admin/social/OverviewTab";
 import { SettingsTab } from "@/components/admin/social/SettingsTab";
-import { LoadError, describeInterval } from "@/components/admin/social/shared";
+import { LoadError, PLATFORM_LABELS, describeInterval } from "@/components/admin/social/shared";
 import { Skeleton } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
 import { getErrorMessage } from "@/lib/api";
+import { pad } from "@/lib/format";
 import * as social from "@/services/social";
 import type { SocialOverview } from "@/types/social";
 
@@ -92,6 +93,17 @@ export function SocialManager() {
       {data && !data.workerEnabled && (
         <p role="alert" className="mt-6 rounded-lg bg-amber-100 px-4 py-3 text-sm text-amber-950">
           Background publishing is switched off on this server, so nothing will be posted. Set PUBLISH_WORKER_ENABLED=true on the live API.
+        </p>
+      )}
+
+      {data?.inStep.enabled && data.inStep.behind.length > 0 && (
+        <p role="status" className={`mt-6 rounded-lg px-4 py-3 text-sm ${data.inStep.holding ? "bg-amber-100 text-amber-950" : "bg-sand text-ink"}`}>
+          <strong>Catching up.</strong>{" "}
+          {data.inStep.behind
+            .map((b) => `${PLATFORM_LABELS[b.platform]} still has ${b.count} video${b.count === 1 ? "" : "s"} to post (${b.numbers.map((n) => "#" + pad(n)).join(", ")}${b.count > b.numbers.length ? ", …" : ""})`)
+            .join("; ")}
+          .{" "}
+          {data.inStep.holding ? "New videos wait until it has caught up." : "New videos are still going out."}
         </p>
       )}
 

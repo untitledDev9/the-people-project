@@ -4,6 +4,7 @@ export const PLATFORM_LABELS: Record<Platform, string> = {
   instagram: "Instagram",
   facebook: "Facebook",
   youtube: "YouTube",
+  threads: "Threads",
 };
 
 const STATUS: Record<PostStatus, { label: string; tone: string }> = {
@@ -34,10 +35,11 @@ export function describeInterval(minutes: number) {
   return minutes === 60 ? "1 hour" : `${minutes / 60} hours`;
 }
 
-export const CAPTION_LIMIT: Record<Platform, number> = { instagram: 2200, facebook: 5000, youtube: 5000 };
+export const CAPTION_LIMIT: Record<Platform, number> = { instagram: 2200, facebook: 5000, youtube: 5000, threads: 500 };
 
 export function CaptionHint({ platform, text, name }: { platform: Platform; text: string; name?: string }) {
-  const length = text.length;
+  // Threads counts emoji by their size in bytes.
+  const length = platform === "threads" ? new TextEncoder().encode(text).length : text.length;
   const flat = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
   const missingName = !!name && !flat(text).includes(flat(name));
   return (

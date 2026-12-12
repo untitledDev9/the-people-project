@@ -107,6 +107,48 @@ export function SettingsTab({ onSaved }: { onSaved: () => void }) {
       </section>
 
       <section className="space-y-4">
+        <h2 className="display text-2xl">Keep platforms in step</h2>
+        <p className="text-sm text-stone">
+          A new video is only started once every connected platform has posted the earlier ones. When you connect a new platform, it catches up first and
+          nothing new goes out until it has. Turn it off, or loosen it, if you would rather not wait.
+        </p>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" className="size-5" checked={form.keepInStep} onChange={(e) => set("keepInStep", e.target.checked)} />
+          Wait for connected platforms to catch up
+        </label>
+        <label className="block">
+          <span className="label">A platform may be this many videos behind before new videos wait</span>
+          <input
+            type="number"
+            min={0}
+            max={50}
+            required
+            disabled={!form.keepInStep}
+            className="field"
+            value={form.maxBehind}
+            onChange={(e) => set("maxBehind", Number(e.target.value))}
+          />
+          <span className="mt-1 block text-xs text-stone">0 means fully in step. For example, 3 lets a platform still owe up to 3 videos while new ones continue.</span>
+        </label>
+        <fieldset disabled={!form.keepInStep}>
+          <legend className="label">Never wait for</legend>
+          <div className="mt-2 flex flex-wrap gap-5">
+            {PLATFORMS.map((p) => (
+              <label key={p} className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="size-5"
+                  checked={form.stepIgnore.includes(p)}
+                  onChange={(e) => set("stepIgnore", e.target.checked ? [...form.stepIgnore, p] : form.stepIgnore.filter((x) => x !== p))}
+                />
+                {PLATFORM_LABELS[p]}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      </section>
+
+      <section className="space-y-4">
         <h2 className="display text-2xl">AI captions</h2>
         <p className="text-sm text-stone">
           The AI is given the person&apos;s name, number and location, plus the text below, and writes a caption for each platform that fits its length.
