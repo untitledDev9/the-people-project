@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { AlertTriangle, CalendarClock, CheckCircle2, ChevronDown, ChevronUp, Clock, ExternalLink, ListPlus, MoreHorizontal, Pause, Pencil, Play, RefreshCw, Send, Sparkles, X } from "lucide-react";
-import { CaptionHint, PLATFORM_LABELS, PostStatusPill, formatWhen } from "@/components/admin/social/shared";
+import { CaptionHint, PLATFORM_LABELS, PostStatusPill, formatWhen, statsText } from "@/components/admin/social/shared";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
 import { getErrorMessage } from "@/lib/api";
@@ -42,6 +42,11 @@ export function JobCard({ job, onChanged }: { job: PublishingJob; onChanged: () 
   const [manual, setManual] = useState<boolean | null>(null); // null = follow "done"; otherwise the admin chose
   const collapsed = manual ?? done;
   const names = (posts: SocialPost[]) => posts.map((p) => PLATFORM_LABELS[p.platform]).join(", ");
+  const total = (key: "views" | "likes" | "comments") => {
+    const values = published.map((p) => p.stats?.[key]).filter((n): n is number => typeof n === "number");
+    return values.length ? values.reduce((x, y) => x + y, 0) : null;
+  };
+  const summary = published.some((p) => p.stats) ? statsText({ views: total("views"), likes: total("likes"), comments: total("comments") }) : "";
   const lastPublished = published.map((p) => p.publishedAt).filter(Boolean).sort().pop();
 
   const run: Run = async (work, done) => {
@@ -132,6 +137,7 @@ export function JobCard({ job, onChanged }: { job: PublishingJob; onChanged: () 
                 {lastPublished && <span className="text-stone">· {formatWhen(lastPublished)}</span>}
               </span>
               {waiting.length > 0 && <span className="text-stone">Still to come: {names(waiting)}</span>}
+              {summary && <span className="text-stone">{summary}</span>}
               {problems.length > 0 && (
                 <span
                   className="inline-flex items-center gap-1 text-amber-800"
@@ -339,6 +345,7 @@ function PostRow({ post, busy, run }: { post: SocialPost; busy: boolean; run: Ru
       </div>
       {post.progress && <ProgressBar progress={post.progress} />}
       {post.error && <p className="mt-1 break-words text-xs text-red-800">{post.error}</p>}
+      {post.status === "published" && statsText(post.stats) && <p className="mt-1 text-xs text-stone">{statsText(post.stats)}</p>}
             {post.url && (
         <a href={post.url} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs underline underline-offset-4">
           View post <ExternalLink className="size-3" />

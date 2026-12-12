@@ -1,4 +1,4 @@
-export const PLATFORMS = ["instagram", "facebook", "youtube", "x"] as const;
+export const PLATFORMS = ["instagram", "facebook", "youtube"] as const;
 export type Platform = (typeof PLATFORMS)[number];
 
 export type PostStatus =
@@ -19,6 +19,7 @@ export interface SocialPost {
   caption: string;
   captionSource: "template" | "ai" | "manual";
   /** Present while a post is uploading or being processed by the platform. */
+  stats: { views: number | null; likes: number | null; comments: number | null } | null;
   progress: { stage: "uploading" | "processing"; percent: number | null; bytesDone: number | null; bytesTotal: number | null } | null;
   url: string;
   publishedAt: string | null;

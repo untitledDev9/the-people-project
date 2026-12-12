@@ -4,7 +4,6 @@ export const PLATFORM_LABELS: Record<Platform, string> = {
   instagram: "Instagram",
   facebook: "Facebook",
   youtube: "YouTube",
-  x: "X",
 };
 
 const STATUS: Record<PostStatus, { label: string; tone: string }> = {
@@ -35,24 +34,10 @@ export function describeInterval(minutes: number) {
   return minutes === 60 ? "1 hour" : `${minutes / 60} hours`;
 }
 
-/** Mirrors the server's counting: most emoji count as two on X, and a link as 23. */
-export function captionLength(platform: Platform, text: string) {
-  if (platform !== "x") return text.length;
-  const withLinks = text.replace(/https?:\/\/\S+/g, "x".repeat(23));
-  let length = 0;
-  for (const { segment } of new Intl.Segmenter().segment(withLinks)) {
-    const code = segment.codePointAt(0)!;
-    const light =
-      code <= 4351 || (code >= 8192 && code <= 8205) || (code >= 8208 && code <= 8223) || (code >= 8242 && code <= 8247);
-    length += light && !/\p{Extended_Pictographic}/u.test(segment) ? 1 : 2;
-  }
-  return length;
-}
-
-export const CAPTION_LIMIT: Record<Platform, number> = { instagram: 2200, facebook: 5000, youtube: 5000, x: 280 };
+export const CAPTION_LIMIT: Record<Platform, number> = { instagram: 2200, facebook: 5000, youtube: 5000 };
 
 export function CaptionHint({ platform, text, name }: { platform: Platform; text: string; name?: string }) {
-  const length = captionLength(platform, text);
+  const length = text.length;
   const flat = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
   const missingName = !!name && !flat(text).includes(flat(name));
   return (
@@ -60,7 +45,6 @@ export function CaptionHint({ platform, text, name }: { platform: Platform; text
       {length} / {CAPTION_LIMIT[platform]}
       {missingName && <span className="text-amber-700"> · does not mention {name}</span>}
       {platform === "youtube" && " · the first line is the title (100 max)"}
-      {platform === "x" && /https?:\/\//.test(text) && " · a link makes X charge about 13 times more per post"}
     </p>
   );
 }
@@ -82,4 +66,16 @@ export function LoadError({ message, onRetry }: { message: string; onRetry: () =
       {message} <button onClick={onRetry} className="ml-2 underline">Retry</button>
     </div>
   );
+}
+
+const compact = (n: number) => new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n);
+
+/** "1.2K views · 34 likes · 5 comments", leaving out numbers the platform does not give. Empty when there are none. */
+export function statsText(stats: { views: number | null; likes: number | null; comments: number | null } | null | undefined) {
+  if (!stats) return "";
+  const parts: string[] = [];
+  if (stats.views !== null) parts.push(compact(stats.views) + (stats.views === 1 ? " view" : " views"));
+  if (stats.likes !== null) parts.push(compact(stats.likes) + (stats.likes === 1 ? " like" : " likes"));
+  if (stats.comments !== null) parts.push(compact(stats.comments) + (stats.comments === 1 ? " comment" : " comments"));
+  return parts.join(" · ");
 }
