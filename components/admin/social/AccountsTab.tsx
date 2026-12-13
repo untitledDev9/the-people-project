@@ -5,7 +5,8 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
 import { getErrorMessage } from "@/lib/api";
 import * as social from "@/services/social";
-import type { SocialAccount } from "@/types/social";
+import { describeInterval } from "@/components/admin/social/shared";
+import type { Platform, SocialAccount } from "@/types/social";
 
 const STATUS_TEXT: Record<SocialAccount["status"], string> = {
   connected: "Connected",
@@ -14,11 +15,22 @@ const STATUS_TEXT: Record<SocialAccount["status"], string> = {
   disconnected: "Not connected",
 };
 
-export function AccountsTab({ accounts, onChanged }: { accounts: SocialAccount[]; onChanged: () => void }) {
+export function AccountsTab({
+  accounts,
+  catchUp,
+  intervalMinutes,
+  onChanged,
+}: {
+  accounts: SocialAccount[];
+  catchUp: Partial<Record<Platform, number>>;
+  intervalMinutes: number;
+  onChanged: () => void;
+}) {
   const toast = useToast();
   const [target, setTarget] = useState<SocialAccount | null>(null);
   const [busy, setBusy] = useState(false);
   const [connecting, setConnecting] = useState<string | null>(null);
+  const [catching, setCatching] = useState<SocialAccount | null>(null);
 
   async function connect(a: SocialAccount) {
     setConnecting(a.platform);
@@ -45,6 +57,21 @@ export function AccountsTab({ accounts, onChanged }: { accounts: SocialAccount[]
     }
   }
 
+  async function runCatchUp() {
+    if (!catching) return;
+    setBusy(true);
+    try {
+      const { added } = await social.catchUpPlatform(catching.platform);
+      toast.success(`${added} earlier video${added === 1 ? "" : "s"} added to ${catching.label}`);
+      setCatching(null);
+      onChanged();
+    } catch (e) {
+      toast.error(getErrorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <>
       <ul className="divide-y divide-ink/10 border-y border-ink/10">
@@ -59,6 +86,11 @@ export function AccountsTab({ accounts, onChanged }: { accounts: SocialAccount[]
               {a.displayName && <p className="truncate text-sm">{a.displayName}{a.username ? ` (@${a.username})` : ""}</p>}
               <p className={`text-sm ${a.status === "expired" || a.status === "invalid" ? "text-red-700" : "text-stone"}`}>{STATUS_TEXT[a.status]}</p>
               {a.error && <p className="text-xs text-red-800">{a.error}</p>}
+              {a.status === "connected" && (catchUp[a.platform] ?? 0) > 0 && (
+                <p className="mt-2 rounded-lg bg-amber-100 px-3 py-2 text-sm text-amber-950">
+                  <strong>{catchUp[a.platform]}</strong> earlier video{catchUp[a.platform] === 1 ? " has" : "s have"} no {a.label} post yet, so they were never sent there.
+                </p>
+              )}
               {a.status !== "connected" && !a.available && <p className="mt-1 text-xs text-stone">Connecting is not built yet.</p>}
               {a.status !== "connected" && a.missingConfig.length > 0 && (
                 <p className="mt-1 break-words text-xs text-amber-900">Needs configuration on the server: {a.missingConfig.join(", ")}</p>
@@ -80,12 +112,25 @@ export function AccountsTab({ accounts, onChanged }: { accounts: SocialAccount[]
                     {connecting === a.platform ? "Opening…" : "Reconnect"}
                   </button>
                 )}
+                {a.status === "connected" && (catchUp[a.platform] ?? 0) > 0 && (
+                  <button className="btn-solid" onClick={() => setCatching(a)}>Add earlier videos</button>
+                )}
                 <button className="btn-outline" onClick={() => setTarget(a)}>Disconnect</button>
               </div>
             )}
           </li>
         ))}
       </ul>
+      <ConfirmDialog
+        open={Boolean(catching)}
+        title={`Send earlier videos to ${catching?.label}?`}
+        confirmLabel={`Add ${catching ? catchUp[catching.platform] : 0} videos`}
+        busy={busy}
+        onConfirm={runCatchUp}
+        onCancel={() => setCatching(null)}
+      >
+        All {catching ? catchUp[catching.platform] : 0} earlier videos that were never sent to {catching?.label} will be posted there, oldest first, one every {describeInterval(intervalMinutes)}. New videos wait until it has caught up, unless you chose &quot;Never wait for&quot; {catching?.label} in Settings. {catching?.label} is also turned on for new videos.
+      </ConfirmDialog>
       <ConfirmDialog open={Boolean(target)} title={`Disconnect ${target?.label}?`} confirmLabel="Disconnect" destructive busy={busy} onConfirm={disconnect} onCancel={() => setTarget(null)}>
         Videos for this platform will wait until it is connected again. Posts already published stay up.
       </ConfirmDialog>

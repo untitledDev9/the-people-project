@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { CaptionHint, LoadError, PLATFORM_LABELS, describeInterval } from "@/components/admin/social/shared";
+import { Playbook } from "@/components/admin/social/Playbook";
 import { Skeleton } from "@/components/ui/States";
 import { useToast } from "@/components/ui/Toast";
 import { getErrorMessage } from "@/lib/api";
@@ -43,7 +44,7 @@ export function SettingsTab({ onSaved }: { onSaved: () => void }) {
     setBusy(true);
     try {
       // Pausing has its own button at the top of the page, so it is not overwritten here.
-      const { paused: _paused, aiConfigured: _configured, ...rest } = form!;
+      const { paused: _paused, aiConfigured: _configured, playbook: _playbook, ...rest } = form!;
       setForm(await social.updateSettings(rest));
       toast.success("Settings saved");
       onSaved();
@@ -163,6 +164,29 @@ export function SettingsTab({ onSaved }: { onSaved: () => void }) {
           <input type="checkbox" className="mt-0.5 size-5" checked={form.aiEnabled} onChange={(e) => set("aiEnabled", e.target.checked)} />
           <span>Write captions with AI for new videos</span>
         </label>
+        <label className="flex items-start gap-3 text-sm">
+          <input type="checkbox" className="mt-0.5 size-5" checked={form.researchEnabled} onChange={(e) => set("researchEnabled", e.target.checked)} />
+          <span>
+            Let the AI research before each video goes out
+            <span className="mt-0.5 block text-xs text-stone">
+              It studies how your earlier videos did and what is working for similar videos, then rewrites the captions nobody edited by hand.
+            </span>
+          </span>
+        </label>
+        <label className="block">
+          <span className="label">Start the research this many minutes before a video goes out</span>
+          <input
+            type="number"
+            min={1}
+            max={120}
+            required
+            disabled={!form.researchEnabled}
+            className="field"
+            value={form.researchLeadMinutes}
+            onChange={(e) => set("researchLeadMinutes", Number(e.target.value))}
+          />
+        </label>
+        <Playbook playbook={form.playbook} onRefreshed={(playbook) => set("playbook", playbook)} disabled={!form.aiConfigured} />
         <label className="block">
           <span className="label">What the AI knows about the project</span>
           <textarea rows={9} className="field !text-sm" value={form.aiBrief} onChange={(e) => set("aiBrief", e.target.value)} />

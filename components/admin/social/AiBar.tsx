@@ -52,7 +52,7 @@ export function AiBar({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <div className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-ink/10 bg-white/50 px-4 py-3">
+    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-ink/10 bg-white/50 px-4 py-3">
       <button className="btn-outline" onClick={start} disabled={!ai.configured || running || starting}>
         <Sparkles className="size-4" /> Write AI captions for waiting videos
       </button>

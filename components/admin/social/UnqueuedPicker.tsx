@@ -44,7 +44,7 @@ export function UnqueuedPicker({ onAdded }: { onAdded: () => void }) {
   if (!data || data.total === 0) return null;
 
   return (
-    <div className="mb-6 rounded-xl border border-ink/10 bg-white/50 p-4">
+    <div className="rounded-xl border border-ink/10 bg-white/50 p-4">
       <button className="flex w-full items-center justify-between gap-3 text-left text-sm" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
         <span>
           <strong>{data.total}</strong> {data.total === 1 ? "video is" : "videos are"} not in the queue

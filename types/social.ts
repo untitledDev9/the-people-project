@@ -41,6 +41,8 @@ export interface PublishingJob {
   paused: boolean;
   removed: boolean;
   note: string;
+  /** What the AI did just before this video went out, if it has looked at it yet. */
+  research: { at: string; summary: string; changed: Platform[]; compared: number; error: string } | null;
   posts: SocialPost[];
 }
 
@@ -80,6 +82,8 @@ export interface SocialOverview {
     holding: boolean;
     behind: { platform: Platform; count: number; numbers: number[]; holdsQueue: boolean }[];
   };
+  /** Earlier videos each connected platform has no post for yet. */
+  catchUp: Partial<Record<Platform, number>>;
   intervalMinutes: number;
   workerEnabled: boolean;
   ai: { configured: boolean; enabled: boolean; bulk: { running: boolean; done: number; total: number; error: string } };
@@ -96,12 +100,37 @@ export interface SocialSettings {
   stepIgnore: Platform[];
   aiEnabled: boolean;
   aiBrief: string;
+  researchEnabled: boolean;
+  researchLeadMinutes: number;
+  /** Read only: what the AI has learned so far. */
+  playbook: Playbook | null;
   /** Read only: whether the server has a Groq key. */
   aiConfigured: boolean;
   defaultPlatforms: Platform[];
   captionTemplates: Record<Platform, string>;
 }
 
+export interface Playbook {
+  summary: string;
+  rules: string[];
+  avoid: string[];
+  confidence: "low" | "medium" | "high";
+  updatedAt: string;
+  ownCount: number;
+  outsideCount: number;
+}
+
 export type JobAction =
   | { action: "publish_now" | "queue" | "pause" | "resume" | "remove" }
   | { action: "schedule"; scheduledFor: string };
+
+export interface ActivityItem {
+  id: string;
+  kind: "published" | "failed" | "reconnect" | "review";
+  platform: Platform;
+  number: number;
+  name: string;
+  url: string;
+  at: string;
+  message: string;
+}

@@ -81,3 +81,25 @@ export function statsText(stats: { views: number | null; likes: number | null; c
   if (stats.comments !== null) parts.push(compact(stats.comments) + (stats.comments === 1 ? " comment" : " comments"));
   return parts.join(" · ");
 }
+
+/** "today 4:10pm", "tomorrow 9:00am", or the date for anything further away. */
+export function formatSoon(iso: string | null | undefined) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const time = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(" ", "").toLowerCase();
+  const days = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - new Date(new Date().setHours(0, 0, 0, 0)).getTime()) / 86_400_000);
+  if (days === 0) return `today ${time}`;
+  if (days === 1) return `tomorrow ${time}`;
+  if (days === -1) return `yesterday ${time}`;
+  return formatWhen(iso);
+}
+
+/** "in 22 min", "in 2 h 5 min", or "now" when the moment is here or past. */
+export function untilText(iso: string | null | undefined, now = Date.now()) {
+  if (!iso) return "";
+  const minutes = Math.round((new Date(iso).getTime() - now) / 60_000);
+  if (minutes <= 0) return "now";
+  if (minutes < 60) return `in ${minutes} min`;
+  const h = Math.floor(minutes / 60);
+  return minutes % 60 ? `in ${h} h ${minutes % 60} min` : `in ${h} h`;
+}

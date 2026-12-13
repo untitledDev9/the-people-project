@@ -7,6 +7,7 @@ import { Clapperboard, LayoutDashboard, Layers, LogOut, Plus, Settings, Share2, 
 import { api, isUnauthorized } from "@/lib/api";
 import { useBlockStrayFileDrops } from "@/lib/useFileDrop";
 import * as admin from "@/services/admin";
+import { AlertsToggle, PublishNotifier } from "@/components/admin/PublishNotifier";
 import { useToast } from "@/components/ui/Toast";
 import { Skeleton } from "@/components/ui/States";
 
@@ -93,9 +94,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
             <span className="text-[13px] font-semibold uppercase tracking-[0.22em]">5,000 People</span>
             <span className="mt-1 block text-[9px] uppercase tracking-[0.34em] text-paper/50">Admin</span>
           </Link>
-          <button onClick={onLogout} className="flex items-center gap-2 text-sm text-paper/70 hover:text-paper md:hidden" aria-label="Log out">
-            <LogOut className="size-4" /> Logout
-          </button>
+          <div className="flex items-center gap-5 md:hidden">
+            <AlertsToggle compact />
+            <button onClick={onLogout} className="flex items-center gap-2 text-sm text-paper/70 hover:text-paper" aria-label="Log out">
+              <LogOut className="size-4" /> Logout
+            </button>
+          </div>
         </div>
         <nav aria-label="Admin" className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-1 md:flex-col md:pb-0">
           {nav.map(({ href, label, icon: Icon, exact }) => (
@@ -116,12 +120,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </nav>
         <div className="hidden border-t border-paper/15 p-4 md:block">
           <p className="truncate text-xs text-paper/50">{email}</p>
+          <AlertsToggle />
           <button onClick={onLogout} className="mt-3 flex items-center gap-2 text-sm text-paper/80 hover:text-paper">
             <LogOut className="size-4" /> Logout
           </button>
         </div>
       </aside>
       <div className="min-w-0 px-5 py-8 sm:px-8 md:px-12 md:py-12">{children}</div>
+      <PublishNotifier />
     </div>
   );
 }

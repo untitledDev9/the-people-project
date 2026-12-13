@@ -133,7 +133,7 @@ export function SocialManager() {
         ) : tab === "overview" ? (
           <OverviewTab data={data} />
         ) : (
-          <AccountsTab accounts={data.accounts} onChanged={load} />
+          <AccountsTab accounts={data.accounts} catchUp={data.catchUp} intervalMinutes={data.intervalMinutes} onChanged={load} />
         )}
       </div>
     </div>
