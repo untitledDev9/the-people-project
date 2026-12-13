@@ -43,6 +43,8 @@ export const startConnect = (platform: Platform) =>
   api.post<{ url: string }>(`${base}/connect/${platform}/start`).then((r) => r.data.url);
 export const catchUpPlatform = (platform: Platform) =>
   api.post<{ added: number; spreadOverMinutes: number }>(`${base}/accounts/${platform}/catch-up`, {}).then((r) => r.data);
+export const skipPlatform = (platform: Platform) =>
+  api.post<{ cancelled: number }>(`${base}/accounts/${platform}/skip`).then((r) => r.data);
 export const disconnectAccount = (platform: Platform) => api.delete(`${base}/accounts/${platform}`).then((r) => r.data);
 
 /** Videos that went live (and posts that need attention) since the moment given. */

@@ -84,6 +84,8 @@ export interface SocialOverview {
   };
   /** Earlier videos each connected platform has no post for yet. */
   catchUp: Partial<Record<Platform, number>>;
+  /** Posts waiting for a platform that is not connected. */
+  waitingForConnection: Partial<Record<Platform, number>>;
   intervalMinutes: number;
   workerEnabled: boolean;
   ai: { configured: boolean; enabled: boolean; bulk: { running: boolean; done: number; total: number; error: string } };

@@ -18,11 +18,13 @@ const STATUS_TEXT: Record<SocialAccount["status"], string> = {
 export function AccountsTab({
   accounts,
   catchUp,
+  waiting,
   intervalMinutes,
   onChanged,
 }: {
   accounts: SocialAccount[];
   catchUp: Partial<Record<Platform, number>>;
+  waiting: Partial<Record<Platform, number>>;
   intervalMinutes: number;
   onChanged: () => void;
 }) {
@@ -31,6 +33,7 @@ export function AccountsTab({
   const [busy, setBusy] = useState(false);
   const [connecting, setConnecting] = useState<string | null>(null);
   const [catching, setCatching] = useState<SocialAccount | null>(null);
+  const [skipping, setSkipping] = useState<SocialAccount | null>(null);
 
   async function connect(a: SocialAccount) {
     setConnecting(a.platform);
@@ -72,6 +75,21 @@ export function AccountsTab({
     }
   }
 
+  async function runSkip() {
+    if (!skipping) return;
+    setBusy(true);
+    try {
+      const { cancelled } = await social.skipPlatform(skipping.platform);
+      toast.success(`Stopped sending ${cancelled} video${cancelled === 1 ? "" : "s"} to ${skipping.label}`);
+      setSkipping(null);
+      onChanged();
+    } catch (e) {
+      toast.error(getErrorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <>
       <ul className="divide-y divide-ink/10 border-y border-ink/10">
@@ -91,12 +109,19 @@ export function AccountsTab({
                   <strong>{catchUp[a.platform]}</strong> earlier video{catchUp[a.platform] === 1 ? " has" : "s have"} no {a.label} post yet, so they were never sent there.
                 </p>
               )}
+              {a.status === "disconnected" && (waiting[a.platform] ?? 0) > 0 && (
+                <p className="mt-2 rounded-lg bg-amber-100 px-3 py-2 text-sm text-amber-950">
+                  <strong>{waiting[a.platform]}</strong> video{waiting[a.platform] === 1 ? " is" : "s are"} waiting for {a.label} to be connected. Not using {a.label}? Stop sending to it and they stop showing as problems.
+                </p>
+              )}
               {a.status !== "connected" && !a.available && <p className="mt-1 text-xs text-stone">Connecting is not built yet.</p>}
               {a.status !== "connected" && a.missingConfig.length > 0 && (
                 <p className="mt-1 break-words text-xs text-amber-900">Needs configuration on the server: {a.missingConfig.join(", ")}</p>
               )}
             </div>
             {a.status === "disconnected" ? (
+              <div className="flex flex-wrap gap-2">
+              {(waiting[a.platform] ?? 0) > 0 && <button className="btn-outline" onClick={() => setSkipping(a)}>Stop sending to {a.label}</button>}
               <button
                 className="btn-outline"
                 disabled={!a.available || a.missingConfig.length > 0 || connecting !== null}
@@ -105,6 +130,7 @@ export function AccountsTab({
               >
                 {connecting === a.platform ? "Opening…" : "Connect"}
               </button>
+              </div>
             ) : (
               <div className="flex gap-2">
                 {a.status !== "connected" && (
@@ -130,6 +156,17 @@ export function AccountsTab({
         onCancel={() => setCatching(null)}
       >
         All {catching ? catchUp[catching.platform] : 0} earlier videos that were never sent to {catching?.label} will be posted there, oldest first, one every {describeInterval(intervalMinutes)}. New videos wait until it has caught up, unless you chose &quot;Never wait for&quot; {catching?.label} in Settings. {catching?.label} is also turned on for new videos.
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={Boolean(skipping)}
+        title={`Stop sending to ${skipping?.label}?`}
+        confirmLabel={`Stop sending to ${skipping?.label}`}
+        destructive
+        busy={busy}
+        onConfirm={runSkip}
+        onCancel={() => setSkipping(null)}
+      >
+        Every video still waiting for {skipping?.label} is taken off it, and new videos will not include it. Posts already published stay up. You can connect {skipping?.label} later and use &quot;Add earlier videos&quot; to send them.
       </ConfirmDialog>
       <ConfirmDialog open={Boolean(target)} title={`Disconnect ${target?.label}?`} confirmLabel="Disconnect" destructive busy={busy} onConfirm={disconnect} onCancel={() => setTarget(null)}>
         Videos for this platform will wait until it is connected again. Posts already published stay up.
