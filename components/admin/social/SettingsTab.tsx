@@ -79,7 +79,7 @@ export function SettingsTab({ onSaved }: { onSaved: () => void }) {
             <input type="number" min={5} max={10080} required className="field" value={form.intervalMinutes || ""} onChange={(e) => set("intervalMinutes", Number(e.target.value))} />
           </label>
         )}
-        <p className="text-sm text-stone">Facebook accepts at most 30 Reels a day. Anything over a platform&apos;s limit goes out later.</p>
+        <p className="text-sm text-stone">Each platform limits how many videos it takes in a day. Anything over the limit goes out later.</p>
         <label className="flex items-start gap-3 text-sm">
           <input type="checkbox" className="mt-0.5 size-5" checked={form.autoEnqueue} onChange={(e) => set("autoEnqueue", e.target.checked)} />
           <span>Add new participant videos to the queue automatically</span>

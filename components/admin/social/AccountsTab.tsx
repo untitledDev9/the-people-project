@@ -79,8 +79,8 @@ export function AccountsTab({
     if (!skipping) return;
     setBusy(true);
     try {
-      const { cancelled } = await social.skipPlatform(skipping.platform);
-      toast.success(`Stopped sending ${cancelled} video${cancelled === 1 ? "" : "s"} to ${skipping.label}`);
+      const { removed } = await social.skipPlatform(skipping.platform);
+      toast.success(`Stopped sending ${removed} video${removed === 1 ? "" : "s"} to ${skipping.label}`);
       setSkipping(null);
       onChanged();
     } catch (e) {

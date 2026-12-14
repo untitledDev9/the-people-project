@@ -1,5 +1,10 @@
-export const PLATFORMS = ["instagram", "facebook", "youtube", "threads"] as const;
-export type Platform = (typeof PLATFORMS)[number];
+export type Platform = "instagram" | "facebook" | "youtube" | "threads";
+
+/**
+ * The platforms offered in the dashboard. Facebook is parked until there is a Page to post to: to bring it
+ * back, add "facebook" here and take it out of PARKED_PLATFORMS on the server.
+ */
+export const PLATFORMS: readonly Platform[] = ["instagram", "youtube", "threads"];
 
 export type PostStatus =
   | "pending"
